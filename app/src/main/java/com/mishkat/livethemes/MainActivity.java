@@ -53,6 +53,14 @@ import java.util.function.IntConsumer;
 
 public class MainActivity extends Activity {
 
+    @Override
+    protected void onPause() {
+        super.onPause();
+        // prayer settings may have changed: refresh any home-screen widgets
+        try { PrayerWidget.updateAll(this); } catch (Exception ignored) {}
+    }
+
+
     static final String[] WALLS = {
             "01-mishkat-home.jpg", "02-mishkat-lock.jpg", "03-mishkat-amoled.jpg", "04-mishkat-light.jpg",
             "05-mishkat-star.jpg", "06-forest-mist.jpg", "07-forest-autumn-rays.jpg", "08-forest-green.jpg",
