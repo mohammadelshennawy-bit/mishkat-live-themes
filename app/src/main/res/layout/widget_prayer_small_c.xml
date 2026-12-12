@@ -1,9 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_bg" />
+
+<LinearLayout     android:id="@+id/content"
+    android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg"
     android:gravity="center"
     android:layoutDirection="rtl"
     android:orientation="vertical"
@@ -24,3 +34,4 @@
             android:maxLines="1" android:textColor="#B9AD8C" android:textDirection="ltr" android:textSize="12sp" />
     </LinearLayout>
 </LinearLayout>
+</FrameLayout>

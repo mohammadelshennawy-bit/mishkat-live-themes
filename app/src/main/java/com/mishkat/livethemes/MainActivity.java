@@ -1051,8 +1051,38 @@ public class MainActivity extends Activity {
         markSwatches(sw);
         col.addView(hs, matchWrap(8));
 
+        // background transparency
+        sectionTitle(col, "3", "شفافية الخلفية");
+        LinearLayout op = card(col, null);
+        ((LinearLayout.LayoutParams) op.getLayoutParams()).topMargin = px(8);
+        LinearLayout opRow = new LinearLayout(this);
+        opRow.setOrientation(LinearLayout.HORIZONTAL);
+        opRow.setGravity(Gravity.CENTER_VERTICAL);
+        opRow.addView(label("عتامة الخلفية", 15, ClockRenderer.CREAM), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        int opNow = prefs.getInt(PrayerWidget.KEY_OPACITY, 100);
+        TextView opVal = label(opNow + "%", 14, ClockRenderer.GOLD);
+        opVal.setPadding(px(10), px(2), px(10), px(2));
+        opVal.setBackground(round(0x26D9B15C, 10, 0));
+        opRow.addView(opVal);
+        op.addView(opRow);
+        SeekBar opBar = new SeekBar(this);
+        opBar.setMax(100);
+        opBar.setProgress(opNow);
+        opBar.setProgressTintList(ColorStateList.valueOf(ClockRenderer.GOLD));
+        opBar.setThumbTintList(ColorStateList.valueOf(ClockRenderer.GOLD));
+        op.addView(opBar, matchWrap(6));
+        op.addView(muted("0% خلفية شفافة تمامًا تظهر منها صورة الشاشة · 100% خلفية كاملة."));
+        opBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar x, int n, boolean user) { opVal.setText(n + "%"); }
+            public void onStartTrackingTouch(SeekBar x) { }
+            public void onStopTrackingTouch(SeekBar x) {
+                prefs.edit().putInt(PrayerWidget.KEY_OPACITY, x.getProgress()).apply();
+                refreshWidgets();
+            }
+        });
+
         // add to home screen
-        sectionTitle(col, "3", "الإضافة إلى الشاشة الرئيسية");
+        sectionTitle(col, "4", "الإضافة إلى الشاشة الرئيسية");
         LinearLayout add = new LinearLayout(this);
         add.setOrientation(LinearLayout.HORIZONTAL);
         add.addView(primaryButton("الصغيرة", v -> pinWidget(PrayerWidget.Small.class)), weighted(0, 5));

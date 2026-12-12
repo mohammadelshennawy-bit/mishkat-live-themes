@@ -31,7 +31,7 @@ public abstract class PrayerWidget extends AppWidgetProvider {
 
     static final int GOLD = 0xFFEBCE86, CREAM = 0xFFFFEFD0, NAVY = 0xFF0F2350;
 
-    static final String KEY_THEME = "widget_theme", KEY_DESIGN = "widget_design";
+    static final String KEY_THEME = "widget_theme", KEY_DESIGN = "widget_design", KEY_OPACITY = "widget_opacity";
     static final String[] DESIGN_NAMES = {"أربعة عناصر", "مختصر", "عدّاد كبير"};
     static final int[] SMALL_LAYOUTS = {R.layout.widget_prayer_small, R.layout.widget_prayer_small_b, R.layout.widget_prayer_small_c};
 
@@ -162,7 +162,9 @@ public abstract class PrayerWidget extends AppWidgetProvider {
         int t = theme(c);
         int[] col = COLORS[t];
 
-        rv.setInt(R.id.root, "setBackgroundResource", BG[t]);
+        int opacity = c.getSharedPreferences(ClockRenderer.PREFS, Context.MODE_PRIVATE).getInt(KEY_OPACITY, 100);
+        rv.setImageViewResource(R.id.bg, BG[t]);
+        rv.setInt(R.id.bg, "setImageAlpha", Math.round(255 * Math.max(0, Math.min(100, opacity)) / 100f));
         rv.setTextViewText(R.id.next_name, PrayerRenderer.N[n.index] + " - " + PrayerRenderer.time(n.target, n.zone));
         java.text.SimpleDateFormat df = new java.text.SimpleDateFormat("EEE, MMM d", java.util.Locale.US);
         rv.setTextViewText(R.id.date, df.format(new java.util.Date()));
