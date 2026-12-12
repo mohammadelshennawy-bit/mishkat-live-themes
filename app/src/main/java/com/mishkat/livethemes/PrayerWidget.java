@@ -31,6 +31,36 @@ public abstract class PrayerWidget extends AppWidgetProvider {
 
     static final int GOLD = 0xFFEBCE86, CREAM = 0xFFFFEFD0, NAVY = 0xFF0F2350;
 
+    static final String KEY_THEME = "widget_theme", KEY_DESIGN = "widget_design";
+    static final String[] DESIGN_NAMES = {"أربعة عناصر", "مختصر", "عدّاد كبير"};
+    static final int[] SMALL_LAYOUTS = {R.layout.widget_prayer_small, R.layout.widget_prayer_small_b, R.layout.widget_prayer_small_c};
+
+    static final String[] THEME_NAMES = {"كحلي وذهبي", "زمردي وذهبي", "أسود وذهبي", "عاجي وذهبي", "أبيض وأزرق", "شفاف"};
+    static final int[] SWATCH_BG = {0xFF0F2350, 0xFF0B5A41, 0xFF0A0A0A, 0xFFF7EEDB, 0xFFFFFFFF, 0x66000000};
+    static final int[] SWATCH_ACCENT = {GOLD, GOLD, GOLD, 0xFFC9A04E, 0xFF1A3FD0, 0xFFFFFFFF};
+    static final int[] BG = {R.drawable.widget_bg, R.drawable.widget_bg_emerald, R.drawable.widget_bg_black,
+            R.drawable.widget_bg_ivory, R.drawable.widget_bg_white, R.drawable.widget_bg_glass};
+    //                    prayer name  main text   countdown   muted
+    static final int[][] COLORS = {
+            {GOLD, CREAM, 0xFFFF8A7A, 0xFFB9AD8C},
+            {GOLD, CREAM, 0xFFFFA08F, 0xFFB9C9B4},
+            {GOLD, CREAM, 0xFFFF8A7A, 0xFFAAAAAA},
+            {0xFF7A5A1E, 0xFF3B2F1A, 0xFFB23A2E, 0xFF8C7A55},
+            {0xFF1A3FD0, 0xFF1A3FD0, 0xFFC00000, 0xFF555555},
+            {0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFD27A, 0xFFDDDDDD},
+    };
+    static final boolean[] LIGHT = {false, false, false, true, true, false};
+
+    static int theme(Context c) {
+        int t = c.getSharedPreferences(ClockRenderer.PREFS, Context.MODE_PRIVATE).getInt(KEY_THEME, 0);
+        return t < 0 || t >= THEME_NAMES.length ? 0 : t;
+    }
+
+    static int smallLayout(Context c) {
+        int d = c.getSharedPreferences(ClockRenderer.PREFS, Context.MODE_PRIVATE).getInt(KEY_DESIGN, 0);
+        return SMALL_LAYOUTS[d < 0 || d >= SMALL_LAYOUTS.length ? 0 : d];
+    }
+
     /** Small widget: next prayer + countdown. */
     public static class Small extends PrayerWidget {
         @Override int layout() { return R.layout.widget_prayer_small; }
@@ -109,7 +139,7 @@ public abstract class PrayerWidget extends AppWidgetProvider {
     static void updateAll(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         Next n = compute(c);
-        render(c, m, Small.class, R.layout.widget_prayer_small, n);
+        render(c, m, Small.class, smallLayout(c), n);
         render(c, m, Large.class, R.layout.widget_prayer_large, n);
         if (hasAnyWidget(c)) {
             // wake at the next prayer or at midnight (to roll the date), whichever comes first
@@ -123,24 +153,41 @@ public abstract class PrayerWidget extends AppWidgetProvider {
     static void render(Context c, AppWidgetManager m, Class<?> cls, int layout, Next n) {
         int[] ids = m.getAppWidgetIds(new ComponentName(c, cls));
         if (ids == null || ids.length == 0) return;
-        RemoteViews rv = new RemoteViews(c.getPackageName(), layout);
+        m.updateAppWidget(ids, build(c, layout, n));
+    }
 
+    /** The widget's views for one layout, in the chosen colour theme. Also used for the in-app preview. */
+    static RemoteViews build(Context c, int layout, Next n) {
+        RemoteViews rv = new RemoteViews(c.getPackageName(), layout);
+        int t = theme(c);
+        int[] col = COLORS[t];
+
+        rv.setInt(R.id.root, "setBackgroundResource", BG[t]);
         rv.setTextViewText(R.id.next_name, PrayerRenderer.N[n.index] + " - " + PrayerRenderer.time(n.target, n.zone));
         java.text.SimpleDateFormat df = new java.text.SimpleDateFormat("EEE, MMM d", java.util.Locale.US);
         rv.setTextViewText(R.id.date, df.format(new java.util.Date()));
         long remaining = Math.max(0, n.target - System.currentTimeMillis());
         rv.setChronometer(R.id.countdown, SystemClock.elapsedRealtime() + remaining, null, true);
         rv.setChronometerCountDown(R.id.countdown, true);
+        rv.setTextColor(R.id.next_name, col[0]);
+        rv.setTextColor(R.id.clock, col[1]);
+        rv.setTextColor(R.id.countdown, col[2]);
+        rv.setTextColor(R.id.date, col[3]);
+        rv.setTextColor(R.id.label, col[3]);
 
         if (layout == R.layout.widget_prayer_large) {
             rv.setTextViewText(R.id.footer, n.place + "  ·  " + hijri(n.zone));
+            rv.setTextColor(R.id.footer, col[3]);
             for (int i = 0; i < 6; i++) {
                 boolean on = i == n.index;
                 rv.setTextViewText(CELL_NAME[i], PrayerRenderer.N[i]);
                 rv.setTextViewText(CELL_TIME[i], shortTime(n.times[i], n.zone));
-                rv.setInt(CELL[i], "setBackgroundResource", on ? R.drawable.widget_cell_on : R.drawable.widget_cell_off);
-                rv.setTextColor(CELL_NAME[i], on ? NAVY : GOLD);
-                rv.setTextColor(CELL_TIME[i], on ? NAVY : CREAM);
+                rv.setInt(CELL[i], "setBackgroundResource", on
+                        ? (LIGHT[t] ? R.drawable.widget_cell_on_dark : R.drawable.widget_cell_on)
+                        : R.drawable.widget_cell_off);
+                int onText = LIGHT[t] ? CREAM : NAVY;
+                rv.setTextColor(CELL_NAME[i], on ? onText : col[0]);
+                rv.setTextColor(CELL_TIME[i], on ? onText : col[1]);
             }
         }
 
@@ -149,8 +196,7 @@ public abstract class PrayerWidget extends AppWidgetProvider {
         PendingIntent pi = PendingIntent.getActivity(c, 0, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         rv.setOnClickPendingIntent(R.id.root, pi);
-
-        m.updateAppWidget(ids, rv);
+        return rv;
     }
 
     static String shortTime(long t, TimeZone zone) {

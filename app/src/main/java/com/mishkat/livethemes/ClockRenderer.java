@@ -81,7 +81,7 @@ public final class ClockRenderer {
     /** All user choices for the clock. */
     public static final class Style {
         public int shape = 1, palette = 0, marks = 1, hands = 0, battery = 0;
-        public boolean ticks = true, dateWin = false, seconds = true, verse = true;
+        public boolean ticks = true, dateWin = false, seconds = true, verse = true, clockDate = true;
         public String bg = "";
         public int prayerPosition=58, prayerScale=100, clockPosition=45, clockScale=100; public int prayerOpacity=50, prayerColor, prayerText; public boolean prayerBattery=true, prayerGregorian=true, prayerHijri=true;
         public int mode, city, method; public boolean gps, ramadan; public double lat, lon;
@@ -97,6 +97,7 @@ public final class ClockRenderer {
             s.dateWin = p.getBoolean(KEY_DATEWIN, false);
             s.seconds = p.getBoolean(KEY_SECONDS, true);
             s.verse = p.getBoolean(KEY_VERSE, true);
+            s.clockDate = p.getBoolean("clock_date", true);
             s.mode = p.getInt("theme_mode",0);
             s.city = p.getInt("prayer_city",0); s.method=p.getInt("prayer_method",0); s.gps=p.getBoolean("prayer_gps",false); s.ramadan=p.getBoolean("prayer_ramadan",false); s.lat=p.getFloat("prayer_lat",30.0444f); s.lon=p.getFloat("prayer_lon",31.2357f);
             s.prayerPosition=p.getInt("prayer_position",58); s.prayerScale=p.getInt("prayer_scale",100); s.clockPosition=p.getInt("clock_position",45); s.clockScale=p.getInt("clock_scale",100);
@@ -217,7 +218,7 @@ public final class ClockRenderer {
             default:
                 break;
         }
-        y = drawDate(cv, w, cx, y, tf, now);
+        if (st.clockDate) y = drawDate(cv, w, cx, y, tf, now);
         if (st.verse) {
             float vy = Math.min(y + w * 0.04f, h * 0.875f);
             rtl(cv, VERSE, cx, vy, w, text(tf, w * 0.056f, GOLD));

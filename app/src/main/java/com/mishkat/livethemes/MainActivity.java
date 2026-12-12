@@ -79,10 +79,9 @@ public class MainActivity extends Activity {
             "الخرائط", "المتجر", "الملاحظات", "الطقس", "المصحف", "الأذكار", "القبلة", "الكشاف", "المسجل"};
 
     // ---- navigation: one place that defines the app's menus
-    static final int TAB_DESIGN = 0, TAB_WALLS = 1, TAB_ICONS = 2, TAB_ABOUT = 3;
-    static final String[] NAV_ICONS = {"◷", "▦", "✦", "ⓘ"};
-    static final String[] NAV_NAMES = {"الثيم الحي", "الخلفيات", "الأيقونات", "حول"};
-    static final String[] DESIGN_SECTIONS = {"المظهر", "التخطيط", "العناصر", "الخلفية", "ثيماتي"};
+    static final int TAB_DESIGN = 0, TAB_WALLS = 1, TAB_WIDGETS = 2, TAB_ICONS = 3, TAB_ABOUT = 4;
+    static final String[] NAV_ICONS = {"◷", "▦", "▣", "✦", "ⓘ"};
+    static final String[] NAV_NAMES = {"شاشة القفل", "الخلفيات", "الويدجت", "الأيقونات", "حول"};
     static final String[] WALL_CATEGORIES = {"الكل", "الطبيعة", "إسلامية"};
 
     // ---- palette
@@ -108,7 +107,6 @@ public class MainActivity extends Activity {
     private ImageView preview;
     private LinearLayout panel;
     private boolean lockPreview = true;
-    private int designSection = 0;
     private int previewGeneration = 0;
     private LinearLayout bgRow;
     private final java.util.List<Object[]> choiceRows = new java.util.ArrayList<>();
@@ -163,9 +161,10 @@ public class MainActivity extends Activity {
             icon.setTypeface(Typeface.DEFAULT);
             icon.setTextSize(19);
             icon.setGravity(Gravity.CENTER);
-            icon.setPadding(px(18), px(2), px(18), px(2));
+            icon.setPadding(px(12), px(2), px(12), px(2));
             item.addView(icon);
-            TextView name = label(NAV_NAMES[i], 13.5f, ClockRenderer.CREAM);
+            TextView name = label(NAV_NAMES[i], 12.5f, ClockRenderer.CREAM);
+            name.setSingleLine(true);
             name.setGravity(Gravity.CENTER);
             item.addView(name);
             item.setBackground(ripple(null));
@@ -209,6 +208,7 @@ public class MainActivity extends Activity {
         switch (i) {
             case TAB_DESIGN: content.addView(designTab()); break;
             case TAB_WALLS: content.addView(wallpapersTab()); break;
+            case TAB_WIDGETS: content.addView(widgetsTab()); break;
             case TAB_ICONS: content.addView(iconsTab()); break;
             default: content.addView(aboutTab()); break;
         }
@@ -274,35 +274,120 @@ public class MainActivity extends Activity {
         return outer;
     }
 
+    /** Full-screen wallpaper preview: pick home, lock or both, see a mock of that screen, then apply. */
     private void previewWall(int pos) {
+        final android.app.Dialog d = new android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        FrameLayout root = new FrameLayout(this);
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        root.setBackgroundColor(0xFF000000);
+
         ImageView img = new ImageView(this);
         img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        img.setImageBitmap(ClockRenderer.loadBg(this, WALLS[pos], 540, 1000));
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.addView(img, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(340)));
-        new AlertDialog.Builder(this).setTitle(WALL_NAMES[pos]).setView(box)
-                .setPositiveButton("استخدامها في الثيم الحي", (d, w) -> {
-                    prefs.edit().putString(ClockRenderer.KEY_BG, WALLS[pos]).apply();
-                    designSection = 3;
-                    showTab(TAB_DESIGN);
-                })
-                .setNeutralButton("خلفية ثابتة", (d, w) -> chooseTarget(pos))
-                .setNegativeButton("إغلاق", null).show();
-    }
+        root.addView(img, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        loadThumb("thumbs/" + WALLS[pos], img);
+        pool.execute(() -> {
+            Bitmap b = ClockRenderer.loadBg(this, WALLS[pos], 720, 1600);
+            if (b != null) runOnUiThread(() -> { img.setTag(null); img.setImageBitmap(b); });
+        });
 
-    private void chooseTarget(int pos) {
-        String[] opts = {"الشاشة الرئيسية", "شاشة القفل", "الشاشتان معًا"};
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("تعيين «" + WALL_NAMES[pos] + "» على")
-                .setItems(opts, (d, which) -> {
-                    int flags = which == 0 ? WallpaperManager.FLAG_SYSTEM
-                            : which == 1 ? WallpaperManager.FLAG_LOCK
-                            : WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK;
-                    applyWallpaper(WALLS[pos], flags);
-                })
-                .setNegativeButton("إلغاء", null)
-                .show();
+        // mock of the lock screen (clock + date) and of the home screen (app icons)
+        LinearLayout lockMock = new LinearLayout(this);
+        lockMock.setOrientation(LinearLayout.VERTICAL);
+        lockMock.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView mt = new TextView(this);
+        mt.setText(new java.text.SimpleDateFormat("h:mm", java.util.Locale.US).format(new java.util.Date()));
+        mt.setTextSize(64);
+        mt.setTextColor(0xFFFFFFFF);
+        mt.setShadowLayer(8, 0, 2, 0xAA000000);
+        lockMock.addView(mt);
+        TextView md = new TextView(this);
+        md.setText(new java.text.SimpleDateFormat("EEE, MMM d", java.util.Locale.US).format(new java.util.Date()));
+        md.setTextSize(16);
+        md.setTextColor(0xFFFFFFFF);
+        md.setShadowLayer(6, 0, 2, 0xAA000000);
+        lockMock.addView(md);
+        FrameLayout.LayoutParams lmp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
+        lmp.topMargin = px(90);
+        root.addView(lockMock, lmp);
+
+        LinearLayout homeMock = new LinearLayout(this);
+        homeMock.setOrientation(LinearLayout.HORIZONTAL);
+        homeMock.setGravity(Gravity.CENTER);
+        for (String ic : new String[]{"phone", "messages", "camera", "browser"}) {
+            ImageView iv = new ImageView(this);
+            loadThumb("icons/" + ic + ".png", iv);
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(px(54), px(54));
+            ilp.setMargins(px(10), 0, px(10), 0);
+            homeMock.addView(iv, ilp);
+        }
+        FrameLayout.LayoutParams hmp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        hmp.bottomMargin = px(300);
+        root.addView(homeMock, hmp);
+
+        // top bar
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(px(16), px(16), px(16), px(10));
+        top.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xAA000000, 0x00000000}));
+        TextView title = label(WALL_NAMES[pos], 19, 0xFFFFFFFF);
+        top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView close = label("✕", 20, 0xFFFFFFFF);
+        close.setGravity(Gravity.CENTER);
+        close.setBackground(ripple(round(0x55000000, 20, 0)));
+        close.setOnClickListener(v -> d.dismiss());
+        top.addView(close, new LinearLayout.LayoutParams(px(40), px(40)));
+        root.addView(top, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+
+        // bottom panel
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setPadding(px(18), px(16), px(18), px(20));
+        GradientDrawable sbg = new GradientDrawable();
+        sbg.setColor(0xF20B1A40);
+        float r = px(24);
+        sbg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        sheet.setBackground(sbg);
+        sheet.addView(label("أين تريد تطبيق الخلفية؟", 16.5f, ClockRenderer.GOLD));
+
+        final int[] target = {2};
+        String[] names = {"⌂  الرئيسية", "🔒  القفل", "⧉  الاثنتان"};
+        final int[] flagsFor = {WallpaperManager.FLAG_SYSTEM, WallpaperManager.FLAG_LOCK,
+                WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK};
+        TextView warn = label("", 12.5f, 0xFFFFC27A);
+        boolean liveOn = false;
+        try {
+            android.app.WallpaperInfo wi = WallpaperManager.getInstance(this).getWallpaperInfo();
+            liveOn = wi != null && getPackageName().equals(wi.getPackageName());
+        } catch (Exception ignored) { }
+        final boolean live = liveOn;
+        Runnable sync = () -> {
+            int t = target[0];
+            lockMock.setVisibility(t == 0 ? View.GONE : View.VISIBLE);
+            homeMock.setVisibility(t == 1 ? View.GONE : View.VISIBLE);
+            warn.setVisibility(live ? View.VISIBLE : View.GONE);
+            warn.setText(t == 0 ? "الثيم الحي مفعّل الآن؛ إن كان على الشاشة الرئيسية فستحل هذه الخلفية محله هناك."
+                    : "تنبيه: الثيم الحي مفعّل الآن، وتعيين خلفية ثابتة على شاشة القفل سيستبدله.");
+        };
+        LinearLayout seg = segmented(names, target[0], 15, k -> { target[0] = k; sync.run(); });
+        sheet.addView(seg, matchWrap(10));
+        sheet.addView(warn, matchWrap(8));
+        sync.run();
+
+        sheet.addView(primaryButton("تعيين الخلفية", v -> {
+            applyWallpaper(WALLS[pos], flagsFor[target[0]]);
+            d.dismiss();
+        }), matchWrap(12));
+        sheet.addView(outlineButton("◷  استخدامها خلفيةً للثيم الحي", v -> {
+            prefs.edit().putString(ClockRenderer.KEY_BG, WALLS[pos]).apply();
+            d.dismiss();
+            showTab(TAB_DESIGN);
+            toast("اختيرت خلفيةً للثيم الحي ✓");
+        }), matchWrap(8));
+        root.addView(sheet, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+
+        d.setContentView(root);
+        d.show();
     }
 
     private void applyWallpaper(String file, int flags) {
@@ -326,29 +411,21 @@ public class MainActivity extends Activity {
         col.setPadding(px(16), 0, px(16), px(28));
         sv.addView(col);
 
-        pageHeader(col, "صمّم ثيمك الحي", "اختر نوع الثيم وخصّصه، ثم فعّله على شاشة القفل");
+        pageHeader(col, "تصميم شاشة القفل", "اختر ما يظهر على شاشة القفل، وشاهد التغيير في المعاينة فورًا");
 
-        // 1) theme type
-        col.addView(segmented(new String[]{"◷  ساعة بعقارب", "☾  مواقيت الصلاة"},
-                prefs.getInt("theme_mode", 0), 16, i -> {
-                    prefs.edit().putInt("theme_mode", i).apply();
-                    rebuildPanel();
-                    refreshClockUi();
-                }), matchWrap(0));
-
-        // 2) live preview
+        // live preview
         preview = new ImageView(this);
         preview.setBackground(round(0xFF05070C, 22, 0));
         preview.setClipToOutline(true);
         preview.setElevation(px(6));
         preview.setScaleType(ImageView.ScaleType.FIT_XY);
-        int pw = Math.round(getResources().getDisplayMetrics().widthPixels * 0.56f);
+        int pw = Math.round(getResources().getDisplayMetrics().widthPixels * 0.52f);
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(pw, Math.round(pw * 2400f / 1080f));
         plp.gravity = Gravity.CENTER_HORIZONTAL;
-        plp.setMargins(0, px(16), 0, px(8));
+        plp.setMargins(0, px(4), 0, px(8));
         col.addView(preview, plp);
 
-        TextView sys = label("", 14, MUTED);
+        TextView sys = label("", 13.5f, MUTED);
         sys.setGravity(Gravity.CENTER);
         sys.setPadding(px(14), px(6), px(14), px(6));
         sys.setBackground(ripple(round(0x00000000, 16, LINE, 1)));
@@ -359,21 +436,15 @@ public class MainActivity extends Activity {
         slp.gravity = Gravity.CENTER_HORIZONTAL;
         col.addView(sys, slp);
 
-        // 3) actions
-        col.addView(primaryButton("تفعيل على شاشة القفل", v -> activateLive()), matchWrap(14));
-        TextView hint = label("بعد التفعيل تظهر أي تعديلات هنا على شاشة القفل مباشرة.", 13, MUTED);
-        hint.setGravity(Gravity.CENTER);
-        col.addView(hint, matchWrap(6));
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
-        actions.addView(outlineButton("▦  مكتبة الخلفيات", v -> showTab(TAB_WALLS)), weighted(0, 4));
-        actions.addView(outlineButton("ⓘ  طريقة التفعيل", v -> showActivationHelp()), weighted(4, 0));
-        col.addView(actions, matchWrap(10));
-
-        // 4) customisation sections
-        TextView h = label("خيارات التخصيص", 18, ClockRenderer.GOLD);
-        col.addView(h, matchWrap(20));
-        col.addView(segmented(DESIGN_SECTIONS, designSection, 14.5f, k -> { designSection = k; rebuildPanel(); refreshClockUi(); }), matchWrap(8));
+        TextView go = primaryButton("تفعيل على شاشة القفل", v -> activateLive());
+        actions.addView(go, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 3));
+        TextView help = outlineButton("ⓘ", v -> showActivationHelp());
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(px(52), ViewGroup.LayoutParams.MATCH_PARENT);
+        hlp.setMarginStart(px(8));
+        actions.addView(help, hlp);
+        col.addView(actions, matchWrap(12));
 
         panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -383,91 +454,281 @@ public class MainActivity extends Activity {
         return sv;
     }
 
-    /** Rebuilds only the options of the selected section, keeping the preview and scroll position. */
+    /** A boolean setting that an element row switches on and off. */
+    interface Pref { boolean get(); void set(boolean on); }
+
+    private Pref boolPref(String key, boolean def) {
+        return new Pref() {
+            public boolean get() { return prefs.getBoolean(key, def); }
+            public void set(boolean on) { prefs.edit().putBoolean(key, on).apply(); }
+        };
+    }
+
+    private void sectionTitle(LinearLayout parent, String num, String title) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView n = label(num, 14, ClockRenderer.DEEP);
+        n.setGravity(Gravity.CENTER);
+        n.setBackground(round(ClockRenderer.GOLD, 13, 0));
+        row.addView(n, new LinearLayout.LayoutParams(px(26), px(26)));
+        TextView t = label(title, 18, ClockRenderer.CREAM);
+        t.setPadding(px(10), 0, px(10), 0);
+        row.addView(t);
+        parent.addView(row, matchWrap(22));
+    }
+
+    /** One element of the lock screen: icon, name, current setting, on/off switch, and a tap to customise it. */
+    private void elementRow(LinearLayout parent, String icon, String title, String summary, Pref pref, Runnable customize) {
+        if (parent.getChildCount() > (parent.getTag() == null ? 0 : 1))
+            parent.addView(divider(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, px(1))));
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, px(10), 0, px(10));
+        row.setBackground(ripple(null));
+
+        TextView ic = new TextView(this);
+        ic.setText(icon);
+        ic.setTextSize(18);
+        ic.setGravity(Gravity.CENTER);
+        ic.setTextColor(ClockRenderer.GOLD);
+        ic.setBackground(round(0x26D9B15C, 20, 0));
+        row.addView(ic, new LinearLayout.LayoutParams(px(40), px(40)));
+
+        LinearLayout text = new LinearLayout(this);
+        text.setOrientation(LinearLayout.VERTICAL);
+        text.setPadding(px(12), 0, px(8), 0);
+        text.addView(label(title, 16, ClockRenderer.CREAM));
+        TextView sum = label(summary, 12.5f, MUTED);
+        sum.setSingleLine(true);
+        sum.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        text.addView(sum);
+        row.addView(text, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+        Switch sw = null;
+        if (pref != null) {
+            sw = new Switch(this);
+            int[][] states = {{android.R.attr.state_checked}, {}};
+            sw.setThumbTintList(new ColorStateList(states, new int[]{ClockRenderer.GOLD, 0xFF8A8F9C}));
+            sw.setTrackTintList(new ColorStateList(states, new int[]{0x99D9B15C, 0x55FFFFFF}));
+            sw.setChecked(pref.get());
+            sw.setOnCheckedChangeListener((b, on) -> {
+                pref.set(on);
+                refreshClockUi();
+            });
+            row.addView(sw);
+        }
+        if (customize != null) {
+            TextView chev = label("‹", 24, MUTED);
+            chev.setPadding(px(10), 0, px(2), 0);
+            row.addView(chev);
+            row.setOnClickListener(v -> customize.run());
+        } else if (sw != null) {
+            final Switch fsw = sw;
+            row.setOnClickListener(v -> fsw.toggle());
+        }
+        parent.addView(row);
+    }
+
+    /** Bottom sheet with an element's options; the preview above keeps updating while it is open. */
+    private void sheet(String title, java.util.function.Consumer<LinearLayout> build) {
+        final android.app.Dialog d = new android.app.Dialog(this);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        ScrollView sv = new ScrollView(this);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        col.setPadding(px(18), px(10), px(18), px(20));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xFF0B1A40);
+        float r = px(24);
+        bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        sv.setBackground(bg);
+        sv.addView(col);
+
+        View handle = new View(this);
+        handle.setBackground(round(0x66FFFFFF, 3, 0));
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(px(44), px(5));
+        hlp.gravity = Gravity.CENTER_HORIZONTAL;
+        col.addView(handle, hlp);
+        TextView t = label(title, 19, ClockRenderer.GOLD);
+        t.setPadding(0, px(10), 0, 0);
+        col.addView(t);
+        build.accept(col);
+        col.addView(primaryButton("تم", v -> d.dismiss()), matchWrap(18));
+
+        d.setContentView(sv);
+        android.view.Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+            w.setGravity(Gravity.BOTTOM);
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, Math.round(getResources().getDisplayMetrics().heightPixels * 0.58f));
+            w.setDimAmount(0.2f);
+        }
+        d.setOnDismissListener(x -> { rebuildPanel(); refreshClockUi(); });
+        d.show();
+    }
+
+    /** Rebuilds the organised list of sections below the preview. */
     private void rebuildPanel() {
         if (panel == null) return;
         panel.removeAllViews();
         choiceRows.clear();
         bgRow = new LinearLayout(this);
-        boolean prayer = prefs.getInt("theme_mode", 0) == 1;
+        final boolean prayer = prefs.getInt("theme_mode", 0) == 1;
 
-        switch (designSection) {
-            case 0: // appearance
-                if (prayer) {
-                    LinearLayout c = card(panel, "ألوان اللوحة");
-                    choiceRow(c, "لون اللوحة", "prayer_color", new String[]{"كحلي", "أسود", "زمردي", "بنفسجي", "بني", "عاجي"}, 0);
-                    choiceRow(c, "لون النصوص", "prayer_text", new String[]{"تلقائي", "ذهبي", "أبيض", "أسود"}, 0);
-                    range(c, "عتامة اللوحة", "prayer_opacity", 0, 100, 50, true);
-                } else {
-                    LinearLayout c = card(panel, "هيئة الساعة");
-                    choiceRow(c, "الشكل", ClockRenderer.KEY_SHAPE, ClockRenderer.SHAPE_NAMES, 1);
-                    choiceRow(c, "الألوان", ClockRenderer.KEY_PALETTE, ClockRenderer.PALETTE_NAMES, 0);
-                    LinearLayout d = card(panel, "تفاصيل الميناء");
-                    choiceRow(d, "علامات الساعات", ClockRenderer.KEY_MARKS, ClockRenderer.MARK_NAMES, 1);
-                    choiceRow(d, "شكل العقارب", ClockRenderer.KEY_HANDS, ClockRenderer.HAND_NAMES, 0);
-                    LinearLayout e = card(panel, "مؤشر البطارية");
-                    choiceRow(e, "طريقة العرض", ClockRenderer.KEY_BATTERY, ClockRenderer.BATTERY_NAMES, 0);
-                }
-                break;
+        // 1) main element
+        sectionTitle(panel, "1", "العنصر الرئيسي");
+        LinearLayout modes = new LinearLayout(this);
+        modes.setOrientation(LinearLayout.HORIZONTAL);
+        modeCard(modes, 0, "◷", "ساعة بعقارب", "أشكال وألوان متعددة", !prayer);
+        modeCard(modes, 1, "☾", "مواقيت الصلاة", "الصلاة القادمة والعدّاد", prayer);
+        panel.addView(modes, matchWrap(10));
 
-            case 1: { // layout
-                LinearLayout c = card(panel, "الموقع والحجم");
-                c.addView(muted("اترك مساحة أعلى الشاشة لساعة النظام."));
-                range(c, "الموقع الرأسي", prayer ? "prayer_position" : "clock_position",
-                        prayer ? 45 : 35, prayer ? 80 : 65, prayer ? 58 : 45, false);
-                range(c, "الحجم", prayer ? "prayer_scale" : "clock_scale", 60, 100, 100, false);
-                c.addView(outlineButton("↺  استعادة التخطيط الافتراضي", v -> {
-                    prefs.edit().remove("prayer_position").remove("prayer_scale")
-                            .remove("clock_position").remove("clock_scale").apply();
-                    rebuildPanel();
-                    refreshClockUi();
-                }), matchWrap(12));
-                break;
-            }
-
-            case 2: // elements
-                if (prayer) {
-                    LinearLayout c = card(panel, "الموقع وطريقة الحساب");
-                    choiceRow(c, "المدينة", "prayer_city", PrayerRenderer.CITIES, 0);
-                    c.addView(outlineButton(prefs.getBoolean("prayer_gps", false)
-                            ? "📍  تحديث موقعي (مفعّل)" : "📍  تحديد موقعي تلقائيًا", v -> locate()), matchWrap(10));
-                    choiceRow(c, "طريقة الحساب", "prayer_method", PrayerRenderer.METHODS, 0);
-                    toggle(c, "رمضان: تأخير العشاء لأم القرى إلى 120 دقيقة", "prayer_ramadan", false);
-                    LinearLayout d = card(panel, "ما يظهر على الشاشة");
-                    toggle(d, "مؤشر البطارية", "prayer_battery", true);
-                    toggle(d, "التاريخ الميلادي", "prayer_gregorian", true);
-                    toggle(d, "التاريخ الهجري", "prayer_hijri", true);
-                    toggle(d, "الآية الكريمة", ClockRenderer.KEY_VERSE, true);
-                } else {
-                    LinearLayout d = card(panel, "ما يظهر على الشاشة");
-                    toggle(d, "علامات الدقائق", ClockRenderer.KEY_TICKS, true);
-                    toggle(d, "عقرب الثواني", ClockRenderer.KEY_SECONDS, true);
-                    toggle(d, "نافذة التاريخ داخل الساعة", ClockRenderer.KEY_DATEWIN, false);
-                    toggle(d, "الآية الكريمة", ClockRenderer.KEY_VERSE, true);
-                    d.addView(muted("إخفاء عقرب الثواني يقلّل استهلاك البطارية."));
-                }
-                break;
-
-            case 3: { // background
-                LinearLayout c = card(panel, "خلفية الثيم");
-                c.addView(muted("اختر خلفية الساعة، أو تصفّح المكتبة كاملة من «الخلفيات»."));
-                HorizontalScrollView hs = new HorizontalScrollView(this);
-                hs.setHorizontalScrollBarEnabled(false);
-                hs.addView(bgRow);
-                addBgChoice("", "تلقائي");
-                addBgChoice(ClockRenderer.BG_BLACK, "أسود");
-                for (int i = 0; i < WALLS.length; i++) {
-                    if (WALLS[i].startsWith("02-") || WALLS[i].startsWith("03-")) continue;
-                    addBgChoice(WALLS[i], WALL_NAMES[i]);
-                }
-                c.addView(hs, matchWrap(8));
-                break;
-            }
-
-            default:
-                savedThemes(panel);
-                break;
+        // 2) elements on the screen
+        sectionTitle(panel, "2", "عناصر الشاشة");
+        panel.addView(muted("فعّل أو أخفِ أي عنصر، واضغط عليه لتخصيصه."));
+        LinearLayout list = card(panel, null);
+        ((LinearLayout.LayoutParams) list.getLayoutParams()).topMargin = px(8);
+        list.setPadding(px(14), px(4), px(14), px(4));
+        if (!prayer) {
+            ClockRenderer.Style st = ClockRenderer.Style.from(prefs);
+            elementRow(list, "◷", "الساعة",
+                    ClockRenderer.SHAPE_NAMES[st.shape] + " · " + ClockRenderer.PALETTE_NAMES[st.palette] + " · " + ClockRenderer.MARK_NAMES[st.marks],
+                    null, this::clockSheet);
+            final int hidden = ClockRenderer.BATTERY_NAMES.length - 1;
+            elementRow(list, "▮", "البطارية", st.battery == hidden ? "مخفية" : ClockRenderer.BATTERY_NAMES[st.battery],
+                    new Pref() {
+                        public boolean get() { return prefs.getInt(ClockRenderer.KEY_BATTERY, 0) != hidden; }
+                        public void set(boolean on) {
+                            int cur = prefs.getInt(ClockRenderer.KEY_BATTERY, 0);
+                            SharedPreferences.Editor e = prefs.edit();
+                            if (on) e.putInt(ClockRenderer.KEY_BATTERY, Math.min(prefs.getInt("battery_last", 0), hidden - 1));
+                            else { if (cur != hidden) e.putInt("battery_last", cur); e.putInt(ClockRenderer.KEY_BATTERY, hidden); }
+                            e.apply();
+                        }
+                    }, () -> sheet("شكل مؤشر البطارية", c -> {
+                        choiceRow(c, "طريقة العرض", ClockRenderer.KEY_BATTERY,
+                                java.util.Arrays.copyOf(ClockRenderer.BATTERY_NAMES, hidden), 0);
+                        refreshClockUi();
+                    }));
+            elementRow(list, "▤", "التاريخ", "ميلادي وهجري أسفل الساعة", boolPref("clock_date", true), null);
+            elementRow(list, "◫", "نافذة التاريخ", "اليوم والتاريخ داخل ميناء الساعة", boolPref(ClockRenderer.KEY_DATEWIN, false), null);
+            elementRow(list, "﴾", "الآية الكريمة", "﴿ اللَّهُ نُورُ السَّمَاوَاتِ وَالْأَرْضِ ﴾", boolPref(ClockRenderer.KEY_VERSE, true), null);
+        } else {
+            boolean gps = prefs.getBoolean("prayer_gps", false);
+            int city = Math.max(0, Math.min(prefs.getInt("prayer_city", 0), PrayerRenderer.CITIES.length - 1));
+            int method = Math.max(0, Math.min(prefs.getInt("prayer_method", 0), PrayerRenderer.METHODS.length - 1));
+            elementRow(list, "☾", "لوحة المواقيت", (gps ? "موقعي" : PrayerRenderer.CITIES[city]) + " · " + PrayerRenderer.METHODS[method],
+                    null, this::prayerSheet);
+            elementRow(list, "◐", "ألوان اللوحة", "اللون والنصوص والشفافية", null, this::prayerColorsSheet);
+            elementRow(list, "▮", "البطارية", "نسبة الشحن أسفل اللوحة", boolPref("prayer_battery", true), null);
+            elementRow(list, "▤", "التاريخ الميلادي", "اليوم والشهر والسنة", boolPref("prayer_gregorian", true), null);
+            elementRow(list, "☪", "التاريخ الهجري", "بتقويم أم القرى", boolPref("prayer_hijri", true), null);
+            elementRow(list, "﴾", "الآية الكريمة", "﴿ اللَّهُ نُورُ السَّمَاوَاتِ وَالْأَرْضِ ﴾", boolPref(ClockRenderer.KEY_VERSE, true), null);
         }
+
+        // 3) position and size
+        sectionTitle(panel, "3", "الموقع والحجم");
+        LinearLayout lay = card(panel, null);
+        ((LinearLayout.LayoutParams) lay.getLayoutParams()).topMargin = px(8);
+        lay.addView(muted("اترك مساحة أعلى الشاشة لساعة النظام."));
+        range(lay, "الموقع الرأسي", prayer ? "prayer_position" : "clock_position",
+                prayer ? 45 : 35, prayer ? 80 : 65, prayer ? 58 : 45, false);
+        range(lay, "الحجم", prayer ? "prayer_scale" : "clock_scale", 60, 100, 100, false);
+        lay.addView(outlineButton("↺  استعادة الوضع الافتراضي", v -> {
+            prefs.edit().remove("prayer_position").remove("prayer_scale")
+                    .remove("clock_position").remove("clock_scale").apply();
+            rebuildPanel();
+            refreshClockUi();
+        }), matchWrap(12));
+
+        // 4) background
+        sectionTitle(panel, "4", "خلفية شاشة القفل");
+        LinearLayout bgc = card(panel, null);
+        ((LinearLayout.LayoutParams) bgc.getLayoutParams()).topMargin = px(8);
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.addView(bgRow);
+        addBgChoice("", "تلقائي");
+        addBgChoice(ClockRenderer.BG_BLACK, "أسود");
+        for (int i = 0; i < WALLS.length; i++) {
+            if (WALLS[i].startsWith("02-") || WALLS[i].startsWith("03-")) continue;
+            addBgChoice(WALLS[i], WALL_NAMES[i]);
+        }
+        bgc.addView(hs);
+        bgc.addView(outlineButton("▦  تصفّح مكتبة الخلفيات", v -> showTab(TAB_WALLS)), matchWrap(10));
+
+        // 5) saved designs
+        sectionTitle(panel, "5", "تصاميمي المحفوظة");
+        savedThemes(panel);
+        ImageView banner = new ImageView(this);
+        banner.setImageResource(R.drawable.mishkat_banner);
+        banner.setAdjustViewBounds(true);
+        banner.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        banner.setClipToOutline(true);
+        banner.setBackground(round(0x00000000, 18, 0));
+        panel.addView(banner, matchWrap(24));
+    }
+
+    private void modeCard(LinearLayout parent, int mode, String icon, String title, String sub, boolean on) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.setPadding(px(8), px(14), px(8), px(12));
+        c.setBackground(ripple(round(on ? 0x33D9B15C : CARD, 18, on ? ClockRenderer.GOLD : LINE, on ? 2 : 1)));
+        TextView ic = new TextView(this);
+        ic.setText(icon);
+        ic.setTextSize(30);
+        ic.setTextColor(on ? ClockRenderer.GOLD : MUTED);
+        ic.setGravity(Gravity.CENTER);
+        c.addView(ic);
+        TextView t = label(title, 16, on ? ClockRenderer.GOLD : ClockRenderer.CREAM);
+        t.setGravity(Gravity.CENTER);
+        c.addView(t);
+        TextView s2 = label(sub, 12, MUTED);
+        s2.setGravity(Gravity.CENTER);
+        c.addView(s2);
+        c.setOnClickListener(v -> {
+            prefs.edit().putInt("theme_mode", mode).apply();
+            rebuildPanel();
+            refreshClockUi();
+        });
+        parent.addView(c, mode == 0 ? weighted(0, 5) : weighted(5, 0));
+    }
+
+    private void clockSheet() {
+        sheet("تخصيص الساعة", c -> {
+            choiceRow(c, "شكل الميناء", ClockRenderer.KEY_SHAPE, ClockRenderer.SHAPE_NAMES, 1);
+            choiceRow(c, "الألوان", ClockRenderer.KEY_PALETTE, ClockRenderer.PALETTE_NAMES, 0);
+            choiceRow(c, "علامات الساعات", ClockRenderer.KEY_MARKS, ClockRenderer.MARK_NAMES, 1);
+            choiceRow(c, "شكل العقارب", ClockRenderer.KEY_HANDS, ClockRenderer.HAND_NAMES, 0);
+            toggle(c, "علامات الدقائق", ClockRenderer.KEY_TICKS, true);
+            toggle(c, "عقرب الثواني", ClockRenderer.KEY_SECONDS, true);
+            c.addView(muted("إخفاء عقرب الثواني يقلّل استهلاك البطارية."));
+            refreshClockUi();
+        });
+    }
+
+    private void prayerSheet() {
+        sheet("الموقع وطريقة الحساب", c -> {
+            choiceRow(c, "المدينة", "prayer_city", PrayerRenderer.CITIES, 0);
+            c.addView(outlineButton(prefs.getBoolean("prayer_gps", false)
+                    ? "📍  تحديث موقعي (مفعّل)" : "📍  تحديد موقعي تلقائيًا", v -> locate()), matchWrap(10));
+            choiceRow(c, "طريقة الحساب", "prayer_method", PrayerRenderer.METHODS, 0);
+            toggle(c, "رمضان: تأخير العشاء لأم القرى إلى 120 دقيقة", "prayer_ramadan", false);
+            refreshClockUi();
+        });
+    }
+
+    private void prayerColorsSheet() {
+        sheet("ألوان لوحة المواقيت", c -> {
+            choiceRow(c, "لون اللوحة", "prayer_color", new String[]{"كحلي", "أسود", "زمردي", "بنفسجي", "بني", "عاجي"}, 0);
+            choiceRow(c, "لون النصوص", "prayer_text", new String[]{"تلقائي", "ذهبي", "أبيض", "أسود"}, 0);
+            range(c, "عتامة اللوحة", "prayer_opacity", 0, 100, 50, true);
+            refreshClockUi();
+        });
     }
 
     private void showActivationHelp() {
@@ -514,7 +775,8 @@ public class MainActivity extends Activity {
 
     private void savedThemes(LinearLayout parent) {
         SharedPreferences store = getSharedPreferences("saved_themes", MODE_PRIVATE);
-        LinearLayout c = card(parent, "ثيماتي المحفوظة");
+        LinearLayout c = card(parent, null);
+        ((LinearLayout.LayoutParams) c.getLayoutParams()).topMargin = px(8);
         c.addView(muted("احفظ حتى ثلاثة تصاميم، واستعد أيًّا منها بلمسة واحدة."));
         for (int i = 1; i <= 3; i++) {
             final String slot = "theme" + i;
@@ -596,7 +858,6 @@ public class MainActivity extends Activity {
                 SharedPreferences.Editor edit = prefs.edit().putInt(key, val);
                 if (key.equals("prayer_city")) edit.putBoolean("prayer_gps", false);
                 edit.apply();
-                if (key.equals("prayer_city")) rebuildPanel();
                 refreshClockUi();
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -718,6 +979,127 @@ public class MainActivity extends Activity {
             } catch (ActivityNotFoundException e2) {
                 toast("هاتفك لا يدعم الخلفيات الحية");
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ widgets
+
+    private LinearLayout widgetPreviews;
+
+    private View widgetsTab() {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(px(16), 0, px(16), px(28));
+        sv.addView(col);
+        pageHeader(col, "ويدجت الصلاة", "الصلاة القادمة والوقت المتبقي على شاشتك الرئيسية");
+
+        // preview over a wallpaper, like on the home screen
+        FrameLayout stage = new FrameLayout(this);
+        stage.setBackground(round(0xFF0B1A40, 20, 0));
+        stage.setClipToOutline(true);
+        ImageView back = new ImageView(this);
+        back.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        String bgFile = ClockRenderer.Style.from(prefs).bgFile();
+        if (bgFile != null) loadThumb("thumbs/" + bgFile, back);
+        stage.addView(back, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        widgetPreviews = new LinearLayout(this);
+        widgetPreviews.setOrientation(LinearLayout.VERTICAL);
+        widgetPreviews.setPadding(px(12), px(14), px(12), px(14));
+        stage.addView(widgetPreviews, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        col.addView(stage, matchWrap(0));
+
+        // design of the small widget
+        sectionTitle(col, "1", "تصميم الويدجت الصغيرة");
+        col.addView(segmented(PrayerWidget.DESIGN_NAMES, prefs.getInt(PrayerWidget.KEY_DESIGN, 0), 14.5f, k -> {
+            prefs.edit().putInt(PrayerWidget.KEY_DESIGN, k).apply();
+            refreshWidgets();
+        }), matchWrap(10));
+
+        // colours (both widgets)
+        sectionTitle(col, "2", "الألوان");
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout sw = new LinearLayout(this);
+        sw.setOrientation(LinearLayout.HORIZONTAL);
+        hs.addView(sw);
+        for (int i = 0; i < PrayerWidget.THEME_NAMES.length; i++) {
+            final int t = i;
+            LinearLayout cell = new LinearLayout(this);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            cell.setPadding(px(6), px(8), px(6), px(8));
+            cell.setTag(i);
+            View dot = new View(this);
+            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{PrayerWidget.SWATCH_BG[i], PrayerWidget.SWATCH_BG[i]});
+            g.setShape(GradientDrawable.OVAL);
+            g.setStroke(px(4), PrayerWidget.SWATCH_ACCENT[i]);
+            dot.setBackground(g);
+            cell.addView(dot, new LinearLayout.LayoutParams(px(46), px(46)));
+            TextView n = label(PrayerWidget.THEME_NAMES[i], 12, ClockRenderer.CREAM);
+            n.setGravity(Gravity.CENTER);
+            n.setPadding(0, px(4), 0, 0);
+            cell.addView(n, new LinearLayout.LayoutParams(px(78), ViewGroup.LayoutParams.WRAP_CONTENT));
+            cell.setOnClickListener(v -> {
+                prefs.edit().putInt(PrayerWidget.KEY_THEME, t).apply();
+                markSwatches(sw);
+                refreshWidgets();
+            });
+            sw.addView(cell);
+        }
+        markSwatches(sw);
+        col.addView(hs, matchWrap(8));
+
+        // add to home screen
+        sectionTitle(col, "3", "الإضافة إلى الشاشة الرئيسية");
+        LinearLayout add = new LinearLayout(this);
+        add.setOrientation(LinearLayout.HORIZONTAL);
+        add.addView(primaryButton("الصغيرة", v -> pinWidget(PrayerWidget.Small.class)), weighted(0, 5));
+        add.addView(primaryButton("الكبيرة", v -> pinWidget(PrayerWidget.Large.class)), weighted(5, 0));
+        col.addView(add, matchWrap(10));
+        LinearLayout how = card(col, "أو يدويًا");
+        how.addView(muted("اضغط مطوّلًا على مساحة فارغة في الشاشة الرئيسية ← الأدوات (Widgets) ← ابحث عن «مشكاة» واسحب الحجم الذي تريده. "
+                + "المواقيت تتبع المدينة وطريقة الحساب المختارة في «شاشة القفل ← لوحة المواقيت»."));
+
+        refreshWidgets();
+        return sv;
+    }
+
+    private void markSwatches(LinearLayout sw) {
+        int sel = prefs.getInt(PrayerWidget.KEY_THEME, 0);
+        for (int i = 0; i < sw.getChildCount(); i++) {
+            View c = sw.getChildAt(i);
+            c.setBackground(Integer.valueOf(sel).equals(c.getTag()) ? round(0x33D9B15C, 14, ClockRenderer.GOLD) : null);
+        }
+    }
+
+    /** Shows the real widget views (the same RemoteViews the launcher gets) and updates widgets on the home screen. */
+    private void refreshWidgets() {
+        if (widgetPreviews == null) return;
+        widgetPreviews.removeAllViews();
+        try {
+            PrayerWidget.Next n = PrayerWidget.compute(this);
+            android.widget.RemoteViews small = PrayerWidget.build(this, PrayerWidget.smallLayout(this), n);
+            View vs = small.apply(this, widgetPreviews);
+            widgetPreviews.addView(vs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(92)));
+            android.widget.RemoteViews large = PrayerWidget.build(this, R.layout.widget_prayer_large, n);
+            View vl = large.apply(this, widgetPreviews);
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(176));
+            llp.topMargin = px(14);
+            widgetPreviews.addView(vl, llp);
+        } catch (Exception e) {
+            widgetPreviews.addView(muted("تعذّر عرض المعاينة"));
+        }
+        try { PrayerWidget.updateAll(this); } catch (Exception ignored) { }
+    }
+
+    private void pinWidget(Class<?> cls) {
+        android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(this);
+        if (Build.VERSION.SDK_INT >= 26 && m.isRequestPinAppWidgetSupported()) {
+            m.requestPinAppWidget(new ComponentName(this, cls), null, null);
+        } else {
+            toast("أضفها يدويًا من قائمة الأدوات (Widgets) في الشاشة الرئيسية");
         }
     }
 
@@ -893,9 +1275,16 @@ public class MainActivity extends Activity {
         col.setPadding(px(16), px(16), px(16), px(28));
         sv.addView(col);
 
+        ImageView banner = new ImageView(this);
+        banner.setImageResource(R.drawable.mishkat_banner);
+        banner.setAdjustViewBounds(true);
+        banner.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        banner.setClipToOutline(true);
+        banner.setBackground(round(0x00000000, 18, 0));
+        col.addView(banner, matchWrap(0));
+
         // app identity card
         LinearLayout id = card(col, null);
-        ((LinearLayout.LayoutParams) id.getLayoutParams()).topMargin = 0;
         id.setGravity(Gravity.CENTER_HORIZONTAL);
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.logo);
