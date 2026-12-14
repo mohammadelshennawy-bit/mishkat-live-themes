@@ -7,4 +7,6 @@
     <string name="widget_large_name">مشكاة – مواقيت الصلاة</string>
     <string name="widget_small_desc">الصلاة القادمة والوقت المتبقي</string>
     <string name="widget_large_desc">الصلاة القادمة والوقت المتبقي ومواقيت اليوم</string>
+    <string name="widget_clock_name">مشكاة – ساعة بعقارب</string>
+    <string name="widget_clock_desc">ساعة بعقارب بتصميم ساعة شاشة القفل</string>
 </resources>

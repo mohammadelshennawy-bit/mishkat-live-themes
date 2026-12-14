@@ -82,6 +82,7 @@ public final class ClockRenderer {
     public static final class Style {
         public int shape = 1, palette = 0, marks = 1, hands = 0, battery = 0;
         public boolean ticks = true, dateWin = false, seconds = true, verse = true, clockDate = true;
+        public int faceOpacity = 100;
         public String bg = "";
         public int prayerPosition=58, prayerScale=100, clockPosition=45, clockScale=100; public int prayerOpacity=50, prayerColor, prayerText; public boolean prayerBattery=true, prayerGregorian=true, prayerHijri=true;
         public int mode, city, method; public boolean gps, ramadan; public double lat, lon;
@@ -98,6 +99,7 @@ public final class ClockRenderer {
             s.seconds = p.getBoolean(KEY_SECONDS, true);
             s.verse = p.getBoolean(KEY_VERSE, true);
             s.clockDate = p.getBoolean("clock_date", true);
+            s.faceOpacity = Math.max(0, Math.min(100, p.getInt("clock_face_opacity", 100)));
             s.mode = p.getInt("theme_mode",0);
             s.city = p.getInt("prayer_city",0); s.method=p.getInt("prayer_method",0); s.gps=p.getBoolean("prayer_gps",false); s.ramadan=p.getBoolean("prayer_ramadan",false); s.lat=p.getFloat("prayer_lat",30.0444f); s.lon=p.getFloat("prayer_lon",31.2357f);
             s.prayerPosition=p.getInt("prayer_position",58); s.prayerScale=p.getInt("prayer_scale",100); s.clockPosition=p.getInt("clock_position",45); s.clockScale=p.getInt("clock_scale",100);
@@ -187,7 +189,20 @@ public final class ClockRenderer {
         int accent = (st.palette == 2 || st.palette == 4) ? pal.rim : GOLD;
 
         if (st.battery == 0) drawRing(cv, w, cx, cy, ringR, level, accent);
-        drawFace(cv, w, cx, cy, R, st.shape, pal);
+        if (st.faceOpacity >= 100) {
+            drawFace(cv, w, cx, cy, R, st.shape, pal);
+        } else {
+            // see-through face: fade the face colour, keep the rim solid
+            cv.saveLayerAlpha(cx - R * 1.4f, cy - R * 1.4f, cx + R * 1.4f, cy + R * 1.4f, Math.round(255 * st.faceOpacity / 100f));
+            drawFace(cv, w, cx, cy, R, st.shape, pal);
+            cv.restore();
+            Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+            rim.setStyle(Paint.Style.STROKE);
+            rim.setStrokeJoin(Paint.Join.ROUND);
+            rim.setColor(pal.rim);
+            rim.setStrokeWidth(w * 0.011f);
+            cv.drawPath(shapePath(st.shape, cx, cy, R), rim);
+        }
 
         float markR = R * markScale(st.shape);
         boolean skip3 = st.dateWin, skip6 = st.battery == 3;

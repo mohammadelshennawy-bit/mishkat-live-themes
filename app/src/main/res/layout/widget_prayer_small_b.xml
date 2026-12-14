@@ -37,6 +37,6 @@
         <TextView android:id="@+id/date" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:maxLines="1" android:textColor="#B9AD8C" android:textDirection="ltr" android:textSize="11sp" />
     </LinearLayout>
-    <View android:id="@+id/divider" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
+    <TextView android:id="@+id/divider" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" />
 </LinearLayout>
 </FrameLayout>

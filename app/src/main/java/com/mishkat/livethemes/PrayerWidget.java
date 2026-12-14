@@ -147,6 +147,7 @@ public abstract class PrayerWidget extends AppWidgetProvider {
         Next n = compute(c);
         render(c, m, Small.class, smallLayout(c), n);
         render(c, m, Large.class, R.layout.widget_prayer_large, n);
+        try { ClockWidget.updateAll(c); } catch (Exception ignored) { }
         if (hasAnyWidget(c)) {
             // wake at the next prayer or at midnight (to roll the date), whichever comes first
             Calendar mid = Calendar.getInstance();

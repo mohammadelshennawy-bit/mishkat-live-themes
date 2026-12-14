@@ -703,6 +703,8 @@ public class MainActivity extends Activity {
         sheet("تخصيص الساعة", c -> {
             choiceRow(c, "شكل الميناء", ClockRenderer.KEY_SHAPE, ClockRenderer.SHAPE_NAMES, 1);
             choiceRow(c, "الألوان", ClockRenderer.KEY_PALETTE, ClockRenderer.PALETTE_NAMES, 0);
+            range(c, "عتامة خلفية الساعة", "clock_face_opacity", 0, 100, 100, true);
+            c.addView(muted("0% خلفية شفافة تظهر منها صورة الشاشة · 100% لون كامل. الإطار والأرقام والعقارب تبقى واضحة."));
             choiceRow(c, "علامات الساعات", ClockRenderer.KEY_MARKS, ClockRenderer.MARK_NAMES, 1);
             choiceRow(c, "شكل العقارب", ClockRenderer.KEY_HANDS, ClockRenderer.HAND_NAMES, 0);
             toggle(c, "علامات الدقائق", ClockRenderer.KEY_TICKS, true);
@@ -986,6 +988,7 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ widgets
 
     private LinearLayout widgetPreviews;
+    private FrameLayout clockPreview;
 
     private View widgetsTab() {
         ScrollView sv = new ScrollView(this);
@@ -1082,12 +1085,51 @@ public class MainActivity extends Activity {
             }
         });
 
+        // analog clock widget
+        sectionTitle(col, "4", "ويدجت الساعة بعقارب");
+        LinearLayout ck = card(col, null);
+        ((LinearLayout.LayoutParams) ck.getLayoutParams()).topMargin = px(8);
+        ck.addView(muted("نفس ساعة شاشة القفل: الشكل والألوان والعلامات والعقارب تتبع ما تختاره في «شاشة القفل ← الساعة»."));
+        clockPreview = new FrameLayout(this);
+        LinearLayout.LayoutParams cpl = new LinearLayout.LayoutParams(px(170), px(170));
+        cpl.gravity = Gravity.CENTER_HORIZONTAL;
+        cpl.topMargin = px(8);
+        ck.addView(clockPreview, cpl);
+        LinearLayout fRow = new LinearLayout(this);
+        fRow.setOrientation(LinearLayout.HORIZONTAL);
+        fRow.setGravity(Gravity.CENTER_VERTICAL);
+        fRow.addView(label("عتامة خلفية الساعة", 15, ClockRenderer.CREAM), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        int fNow = prefs.getInt(ClockWidget.KEY_FACE_OPACITY, 100);
+        TextView fVal = label(fNow + "%", 14, ClockRenderer.GOLD);
+        fVal.setPadding(px(10), px(2), px(10), px(2));
+        fVal.setBackground(round(0x26D9B15C, 10, 0));
+        fRow.addView(fVal);
+        ck.addView(fRow, matchWrap(10));
+        SeekBar fBar = new SeekBar(this);
+        fBar.setMax(100);
+        fBar.setProgress(fNow);
+        fBar.setProgressTintList(ColorStateList.valueOf(ClockRenderer.GOLD));
+        fBar.setThumbTintList(ColorStateList.valueOf(ClockRenderer.GOLD));
+        ck.addView(fBar, matchWrap(6));
+        fBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar x, int v, boolean user) { fVal.setText(v + "%"); }
+            public void onStartTrackingTouch(SeekBar x) { }
+            public void onStopTrackingTouch(SeekBar x) {
+                prefs.edit().putInt(ClockWidget.KEY_FACE_OPACITY, x.getProgress()).apply();
+                refreshWidgets();
+            }
+        });
+        ck.addView(outlineButton("◷  تخصيص شكل الساعة", v -> { showTab(TAB_DESIGN); clockSheet(); }), matchWrap(8));
+        if (Build.VERSION.SDK_INT < 31)
+            ck.addView(muted("على هاتفك (أقدم من أندرويد 12) تظهر الساعة بتصميم مشكاة الافتراضي."));
+
         // add to home screen
-        sectionTitle(col, "4", "الإضافة إلى الشاشة الرئيسية");
+        sectionTitle(col, "5", "الإضافة إلى الشاشة الرئيسية");
         LinearLayout add = new LinearLayout(this);
         add.setOrientation(LinearLayout.HORIZONTAL);
         add.addView(primaryButton("الصغيرة", v -> pinWidget(PrayerWidget.Small.class)), weighted(0, 5));
-        add.addView(primaryButton("الكبيرة", v -> pinWidget(PrayerWidget.Large.class)), weighted(5, 0));
+        add.addView(primaryButton("الكبيرة", v -> pinWidget(PrayerWidget.Large.class)), weighted(5, 5));
+        add.addView(primaryButton("الساعة", v -> pinWidget(ClockWidget.class)), weighted(5, 0));
         col.addView(add, matchWrap(10));
         LinearLayout how = card(col, "أو يدويًا");
         how.addView(muted("اضغط مطوّلًا على مساحة فارغة في الشاشة الرئيسية ← الأدوات (Widgets) ← ابحث عن «مشكاة» واسحب الحجم الذي تريده. "
@@ -1121,6 +1163,15 @@ public class MainActivity extends Activity {
             widgetPreviews.addView(vl, llp);
         } catch (Exception e) {
             widgetPreviews.addView(muted("تعذّر عرض المعاينة"));
+        }
+        if (clockPreview != null) {
+            clockPreview.removeAllViews();
+            try {
+                clockPreview.addView(ClockWidget.build(this).apply(this, clockPreview),
+                        new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            } catch (Exception e) {
+                clockPreview.addView(muted("تعذّر عرض المعاينة"));
+            }
         }
         try { PrayerWidget.updateAll(this); } catch (Exception ignored) { }
     }
