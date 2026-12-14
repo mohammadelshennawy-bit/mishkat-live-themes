@@ -1162,7 +1162,7 @@ public class MainActivity extends Activity {
             llp.topMargin = px(14);
             widgetPreviews.addView(vl, llp);
         } catch (Exception e) {
-            widgetPreviews.addView(muted("تعذّر عرض المعاينة"));
+            widgetPreviews.addView(muted("تعذّر عرض الويدجت:\n" + e));
         }
         if (clockPreview != null) {
             clockPreview.removeAllViews();
@@ -1170,7 +1170,7 @@ public class MainActivity extends Activity {
                 clockPreview.addView(ClockWidget.build(this).apply(this, clockPreview),
                         new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             } catch (Exception e) {
-                clockPreview.addView(muted("تعذّر عرض المعاينة"));
+                clockPreview.addView(muted("تعذّر عرض الساعة:\n" + e));
             }
         }
         try { PrayerWidget.updateAll(this); } catch (Exception ignored) { }
