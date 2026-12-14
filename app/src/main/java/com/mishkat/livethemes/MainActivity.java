@@ -1162,7 +1162,7 @@ public class MainActivity extends Activity {
             llp.topMargin = px(14);
             widgetPreviews.addView(vl, llp);
         } catch (Exception e) {
-            widgetPreviews.addView(muted("تعذّر عرض الويدجت:\n" + e));
+            widgetPreviews.addView(errorBox(e));
         }
         if (clockPreview != null) {
             clockPreview.removeAllViews();
@@ -1170,10 +1170,26 @@ public class MainActivity extends Activity {
                 clockPreview.addView(ClockWidget.build(this).apply(this, clockPreview),
                         new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             } catch (Exception e) {
-                clockPreview.addView(muted("تعذّر عرض الساعة:\n" + e));
+                clockPreview.addView(errorBox(e));
             }
         }
         try { PrayerWidget.updateAll(this); } catch (Exception ignored) { }
+    }
+
+    /** Readable error box (white on dark red) so the cause can be photographed and sent. */
+    private TextView errorBox(Throwable e) {
+        StringBuilder m = new StringBuilder("تعذّر عرض الويدجت — صوّر هذه الرسالة:\n\n").append(e);
+        Throwable c = e.getCause();
+        while (c != null) { m.append("\n← ").append(c); c = c.getCause(); }
+        TextView t = new TextView(this);
+        t.setText(m);
+        t.setTextSize(13);
+        t.setTextColor(0xFFFFFFFF);
+        t.setTextIsSelectable(true);
+        t.setTextDirection(View.TEXT_DIRECTION_LTR);
+        t.setPadding(px(12), px(12), px(12), px(12));
+        t.setBackground(round(0xEE8B1A1A, 12, 0));
+        return t;
     }
 
     private void pinWidget(Class<?> cls) {

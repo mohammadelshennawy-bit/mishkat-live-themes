@@ -49,6 +49,16 @@ public abstract class PrayerWidget extends AppWidgetProvider {
             {0xFF1A3FD0, 0xFF1A3FD0, 0xFFC00000, 0xFF555555},
             {0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFD27A, 0xFFDDDDDD},
     };
+    /** Background per theme at 0%, 10% … 100% opacity (prepared drawables: no alpha call needed in the widget). */
+    static final int[][] BG_LEVEL = {
+            {R.drawable.widget_bg_0_0, R.drawable.widget_bg_0_1, R.drawable.widget_bg_0_2, R.drawable.widget_bg_0_3, R.drawable.widget_bg_0_4, R.drawable.widget_bg_0_5, R.drawable.widget_bg_0_6, R.drawable.widget_bg_0_7, R.drawable.widget_bg_0_8, R.drawable.widget_bg_0_9, R.drawable.widget_bg_0_10},
+            {R.drawable.widget_bg_1_0, R.drawable.widget_bg_1_1, R.drawable.widget_bg_1_2, R.drawable.widget_bg_1_3, R.drawable.widget_bg_1_4, R.drawable.widget_bg_1_5, R.drawable.widget_bg_1_6, R.drawable.widget_bg_1_7, R.drawable.widget_bg_1_8, R.drawable.widget_bg_1_9, R.drawable.widget_bg_1_10},
+            {R.drawable.widget_bg_2_0, R.drawable.widget_bg_2_1, R.drawable.widget_bg_2_2, R.drawable.widget_bg_2_3, R.drawable.widget_bg_2_4, R.drawable.widget_bg_2_5, R.drawable.widget_bg_2_6, R.drawable.widget_bg_2_7, R.drawable.widget_bg_2_8, R.drawable.widget_bg_2_9, R.drawable.widget_bg_2_10},
+            {R.drawable.widget_bg_3_0, R.drawable.widget_bg_3_1, R.drawable.widget_bg_3_2, R.drawable.widget_bg_3_3, R.drawable.widget_bg_3_4, R.drawable.widget_bg_3_5, R.drawable.widget_bg_3_6, R.drawable.widget_bg_3_7, R.drawable.widget_bg_3_8, R.drawable.widget_bg_3_9, R.drawable.widget_bg_3_10},
+            {R.drawable.widget_bg_4_0, R.drawable.widget_bg_4_1, R.drawable.widget_bg_4_2, R.drawable.widget_bg_4_3, R.drawable.widget_bg_4_4, R.drawable.widget_bg_4_5, R.drawable.widget_bg_4_6, R.drawable.widget_bg_4_7, R.drawable.widget_bg_4_8, R.drawable.widget_bg_4_9, R.drawable.widget_bg_4_10},
+            {R.drawable.widget_bg_5_0, R.drawable.widget_bg_5_1, R.drawable.widget_bg_5_2, R.drawable.widget_bg_5_3, R.drawable.widget_bg_5_4, R.drawable.widget_bg_5_5, R.drawable.widget_bg_5_6, R.drawable.widget_bg_5_7, R.drawable.widget_bg_5_8, R.drawable.widget_bg_5_9, R.drawable.widget_bg_5_10}};
+    static final int[] DIVIDER = {R.drawable.widget_divider_0, R.drawable.widget_divider_1, R.drawable.widget_divider_2,
+            R.drawable.widget_divider_3, R.drawable.widget_divider_4, R.drawable.widget_divider_5};
     static final boolean[] LIGHT = {false, false, false, true, true, false};
 
     /** A colour per prayer: Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha (light tints for dark themes, deeper for light ones). */
@@ -170,8 +180,7 @@ public abstract class PrayerWidget extends AppWidgetProvider {
         int[] col = COLORS[t];
 
         int opacity = c.getSharedPreferences(ClockRenderer.PREFS, Context.MODE_PRIVATE).getInt(KEY_OPACITY, 100);
-        rv.setImageViewResource(R.id.bg, BG[t]);
-        rv.setInt(R.id.bg, "setImageAlpha", Math.round(255 * Math.max(0, Math.min(100, opacity)) / 100f));
+        rv.setImageViewResource(R.id.bg, BG_LEVEL[t][Math.round(Math.max(0, Math.min(100, opacity)) / 10f)]);
         rv.setTextViewText(R.id.next_name, PrayerRenderer.N[n.index] + " - " + PrayerRenderer.time(n.target, n.zone));
         java.text.SimpleDateFormat df = new java.text.SimpleDateFormat("EEE, MMM d", java.util.Locale.US);
         rv.setTextViewText(R.id.date, df.format(new java.util.Date()));
@@ -182,7 +191,7 @@ public abstract class PrayerWidget extends AppWidgetProvider {
         rv.setTextColor(R.id.clock, col[1]);
         rv.setTextColor(R.id.countdown, col[2]);
         rv.setTextColor(R.id.date, col[2]);
-        rv.setInt(R.id.divider, "setBackgroundColor", col[0]);
+        rv.setInt(R.id.divider, "setBackgroundResource", DIVIDER[t]);
         rv.setTextColor(R.id.label, col[3]);
 
         if (layout == R.layout.widget_prayer_large) {
