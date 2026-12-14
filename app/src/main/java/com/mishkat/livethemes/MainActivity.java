@@ -176,6 +176,7 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         showTab(TAB_DESIGN);
+        Updater.autoCheck(this);
     }
 
     @Override
@@ -1333,6 +1334,8 @@ public class MainActivity extends Activity {
         about.setGravity(Gravity.CENTER);
         about.setPadding(0, px(8), 0, 0);
         id.addView(about);
+
+        id.addView(outlineButton("⟳  التحقق من التحديثات", v -> Updater.check(this, true)), matchWrap(12));
 
         // contact
         LinearLayout contact = card(col, "تواصل معنا");
