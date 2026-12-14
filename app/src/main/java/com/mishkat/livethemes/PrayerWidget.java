@@ -51,6 +51,12 @@ public abstract class PrayerWidget extends AppWidgetProvider {
     };
     static final boolean[] LIGHT = {false, false, false, true, true, false};
 
+    /** A colour per prayer: Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha (light tints for dark themes, deeper for light ones). */
+    static final int[] PRAYER_TINT = {0xFF8FB8FF, 0xFFFFC27A, 0xFFF3D27A, 0xFFF0A860, 0xFFFF9A8A, 0xFFC4B0FF};
+    static final int[] PRAYER_DEEP = {0xFF1F55C0, 0xFFC0661A, 0xFF9A7414, 0xFFB5560E, 0xFFC0392B, 0xFF5B3FB0};
+    static final int[] CELL_ON = {R.drawable.widget_cell_on_0, R.drawable.widget_cell_on_1, R.drawable.widget_cell_on_2,
+            R.drawable.widget_cell_on_3, R.drawable.widget_cell_on_4, R.drawable.widget_cell_on_5};
+
     static int theme(Context c) {
         int t = c.getSharedPreferences(ClockRenderer.PREFS, Context.MODE_PRIVATE).getInt(KEY_THEME, 0);
         return t < 0 || t >= THEME_NAMES.length ? 0 : t;
@@ -174,22 +180,21 @@ public abstract class PrayerWidget extends AppWidgetProvider {
         rv.setTextColor(R.id.next_name, col[0]);
         rv.setTextColor(R.id.clock, col[1]);
         rv.setTextColor(R.id.countdown, col[2]);
-        rv.setTextColor(R.id.date, col[3]);
+        rv.setTextColor(R.id.date, col[2]);
+        rv.setInt(R.id.divider, "setBackgroundColor", col[0]);
         rv.setTextColor(R.id.label, col[3]);
 
         if (layout == R.layout.widget_prayer_large) {
             rv.setTextViewText(R.id.footer, n.place + "  ·  " + hijri(n.zone));
-            rv.setTextColor(R.id.footer, col[3]);
+            rv.setTextColor(R.id.footer, col[1]);
             for (int i = 0; i < 6; i++) {
                 boolean on = i == n.index;
+                int tint = LIGHT[t] ? PRAYER_DEEP[i] : PRAYER_TINT[i];
                 rv.setTextViewText(CELL_NAME[i], PrayerRenderer.N[i]);
                 rv.setTextViewText(CELL_TIME[i], shortTime(n.times[i], n.zone));
-                rv.setInt(CELL[i], "setBackgroundResource", on
-                        ? (LIGHT[t] ? R.drawable.widget_cell_on_dark : R.drawable.widget_cell_on)
-                        : R.drawable.widget_cell_off);
-                int onText = LIGHT[t] ? CREAM : NAVY;
-                rv.setTextColor(CELL_NAME[i], on ? onText : col[0]);
-                rv.setTextColor(CELL_TIME[i], on ? onText : col[1]);
+                rv.setInt(CELL[i], "setBackgroundResource", on ? CELL_ON[i] : R.drawable.widget_cell_off);
+                rv.setTextColor(CELL_NAME[i], on ? NAVY : tint);
+                rv.setTextColor(CELL_TIME[i], on ? NAVY : col[1]);
             }
         }
 
