@@ -10,4 +10,7 @@
     <string name="widget_cal_small_name">مشكاة – التقويم (4×1)</string>
     <string name="widget_cal_large_name">مشكاة – التقويم (4×2)</string>
     <string name="widget_cal_desc">مواعيد اليوم وغدًا من تقويم جوجل</string>
+    <!-- kept only because old clock-widget files may still be in the repository -->
+    <string name="widget_clock_name">مشكاة – ساعة بعقارب</string>
+    <string name="widget_clock_desc">ساعة بعقارب</string>
 </resources>
