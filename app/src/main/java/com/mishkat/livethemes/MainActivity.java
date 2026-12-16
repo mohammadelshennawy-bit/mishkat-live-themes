@@ -625,7 +625,7 @@ public class MainActivity extends Activity {
             int method = Math.max(0, Math.min(prefs.getInt("prayer_method", 0), PrayerRenderer.METHODS.length - 1));
             elementRow(list, "☾", "لوحة المواقيت", (gps ? "موقعي" : PrayerRenderer.CITIES[city]) + " · " + PrayerRenderer.METHODS[method],
                     null, this::prayerSheet);
-            elementRow(list, "◐", "ألوان اللوحة", "اللون والنصوص والشفافية", null, this::prayerColorsSheet);
+            elementRow(list, "◐", "ألوان اللوحة", "اللون والشفافية", null, this::prayerColorsSheet);
             elementRow(list, "▮", "البطارية", "نسبة الشحن أسفل اللوحة", boolPref("prayer_battery", true), null);
             elementRow(list, "▤", "التاريخ الميلادي", "اليوم والشهر والسنة", boolPref("prayer_gregorian", true), null);
             elementRow(list, "☪", "التاريخ الهجري", "بتقويم أم القرى", boolPref("prayer_hijri", true), null);
@@ -639,7 +639,11 @@ public class MainActivity extends Activity {
         lay.addView(muted("اترك مساحة أعلى الشاشة لساعة النظام."));
         range(lay, "الموقع الرأسي", prayer ? "prayer_position" : "clock_position",
                 prayer ? 45 : 35, prayer ? 80 : 65, prayer ? 58 : 45, false);
-        range(lay, "الحجم", prayer ? "prayer_scale" : "clock_scale", 60, 100, 100, false);
+        if (prayer) range(lay, "الحجم", "prayer_scale", 60, 100, 100, false);
+        else {
+            range(lay, "حجم الساعة", "clock_scale", 50, 100, 100, false);
+            lay.addView(muted("يغيّر حجم الساعة وحدها؛ البطارية والتاريخ والآية تبقى بحجمها."));
+        }
         lay.addView(outlineButton("↺  استعادة الوضع الافتراضي", v -> {
             prefs.edit().remove("prayer_position").remove("prayer_scale")
                     .remove("clock_position").remove("clock_scale").apply();
@@ -729,9 +733,11 @@ public class MainActivity extends Activity {
 
     private void prayerColorsSheet() {
         sheet("ألوان لوحة المواقيت", c -> {
-            choiceRow(c, "لون اللوحة", "prayer_color", new String[]{"كحلي", "أسود", "زمردي", "بنفسجي", "بني", "عاجي"}, 0);
-            choiceRow(c, "لون النصوص", "prayer_text", new String[]{"تلقائي", "ذهبي", "أبيض", "أسود"}, 0);
+            if (!prefs.contains("prayer_theme"))
+                prefs.edit().putInt("prayer_theme", ClockRenderer.Style.from(prefs).prayerColor).apply();
+            choiceRow(c, "لون اللوحة", "prayer_theme", PrayerWidget.THEME_NAMES, 0);
             range(c, "عتامة اللوحة", "prayer_opacity", 0, 100, 50, true);
+            c.addView(muted("نفس ألوان ويدجت الصلاة. «بدون خلفية» يُخفي المستطيل الكبير وإطاره ويُبقي خلفيات خانات الصلوات فقط."));
             refreshClockUi();
         });
     }

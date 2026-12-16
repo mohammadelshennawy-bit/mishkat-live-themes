@@ -25,15 +25,15 @@ import java.util.List;
 import java.util.TimeZone;
 
 /**
- * Home-screen calendar: today (right) and tomorrow (left), side by side, from the calendars synced
+ * Home-screen calendar: today on top and tomorrow below it, from the calendars synced
  * on the phone (the Google account's calendars). Same colour themes and transparency as the prayer widget.
  */
 public abstract class CalendarWidget extends AppWidgetProvider {
 
-    /** 4 × 1: two events per day. */
+    /** 4 × 1: one line per day (first event, then "+N"). */
     public static class Small extends CalendarWidget { }
 
-    /** 4 × 2: four events per day. */
+    /** 4 × 2: up to three lines per day. */
     public static class Large extends CalendarWidget { }
 
     static final int[] T_EV = {R.id.today_e0, R.id.today_e1, R.id.today_e2, R.id.today_e3};
@@ -131,11 +131,11 @@ public abstract class CalendarWidget extends AppWidgetProvider {
 
     // ------------------------------------------------------------------ drawing
 
-    static String head(String word, int addDays) {
+    static String head(String word, int addDays, boolean month) {
         Calendar k = Calendar.getInstance();
         k.add(Calendar.DATE, addDays);
         return word + " · " + DAYS[k.get(Calendar.DAY_OF_WEEK) - 1] + " " + k.get(Calendar.DAY_OF_MONTH)
-                + " " + MONTHS[k.get(Calendar.MONTH)];
+                + (month ? " " + MONTHS[k.get(Calendar.MONTH)] : "");
     }
 
     static RemoteViews build(Context c, int layout, List<Ev>[] days) {
@@ -147,12 +147,13 @@ public abstract class CalendarWidget extends AppWidgetProvider {
         rv.setImageViewResource(R.id.bg, PrayerWidget.BG_LEVEL[t][Math.round(opacity / 10f)]);
         rv.setInt(R.id.divider, "setBackgroundResource", PrayerWidget.DIVIDER[t]);
 
-        rv.setTextViewText(R.id.today_head, head("اليوم", 0));
-        rv.setTextViewText(R.id.tom_head, head("غدًا", 1));
+        boolean small = layout == R.layout.widget_calendar_small;
+        rv.setTextViewText(R.id.today_head, head("اليوم", 0, !small));
+        rv.setTextViewText(R.id.tom_head, head("غدًا", 1, !small));
         rv.setTextColor(R.id.today_head, col[0]);
         rv.setTextColor(R.id.tom_head, col[0]);
 
-        int slots = layout == R.layout.widget_calendar_small ? 2 : 4;
+        int slots = small ? 1 : 3;
         fill(rv, T_EV, days == null ? null : days[0], slots, col, true);
         fill(rv, N_EV, days == null ? null : days[1], slots, col, false);
 
@@ -186,7 +187,7 @@ public abstract class CalendarWidget extends AppWidgetProvider {
             rv.setTextColor(ids[i], col[1]);
         }
         if (evs == null) {
-            rv.setTextViewText(ids[0], first ? "اضغط لمنح إذن قراءة التقويم" : "");
+            rv.setTextViewText(ids[0], first ? "اضغط لمنح إذن قراءة التقويم" : "—");
             rv.setTextColor(ids[0], col[3]);
             return;
         }
@@ -197,7 +198,7 @@ public abstract class CalendarWidget extends AppWidgetProvider {
         }
         int n = evs.size();
         for (int i = 0; i < slots && i < n; i++) {
-            if (i == slots - 1 && n > slots) {
+            if (i == slots - 1 && n > slots && slots > 1) {
                 rv.setTextViewText(ids[i], "+" + (n - slots + 1) + " مواعيد أخرى");
                 rv.setTextColor(ids[i], col[3]);
                 break;
@@ -210,6 +211,11 @@ public abstract class CalendarWidget extends AppWidgetProvider {
             sb.append(e.allDay ? "طوال اليوم" : PrayerRenderer.time(e.begin, TimeZone.getDefault()));
             sb.setSpan(new ForegroundColorSpan(col[2]), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             sb.append("  ").append(e.title);
+            if (slots == 1 && n > 1) {   // one line only: count the rest at its end
+                int m = sb.length();
+                sb.append("  +").append(String.valueOf(n - 1));
+                sb.setSpan(new ForegroundColorSpan(col[3]), m, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
             rv.setTextViewText(ids[i], sb);
         }
     }
