@@ -35,11 +35,11 @@ public abstract class PrayerWidget extends AppWidgetProvider {
     static final String[] DESIGN_NAMES = {"أربعة عناصر", "مختصر", "عدّاد كبير"};
     static final int[] SMALL_LAYOUTS = {R.layout.widget_prayer_small, R.layout.widget_prayer_small_b, R.layout.widget_prayer_small_c};
 
-    static final String[] THEME_NAMES = {"كحلي وذهبي", "زمردي وذهبي", "أسود وذهبي", "عاجي وذهبي", "أبيض وأزرق", "شفاف"};
-    static final int[] SWATCH_BG = {0xFF0F2350, 0xFF0B5A41, 0xFF0A0A0A, 0xFFF7EEDB, 0xFFFFFFFF, 0x66000000};
-    static final int[] SWATCH_ACCENT = {GOLD, GOLD, GOLD, 0xFFC9A04E, 0xFF1A3FD0, 0xFFFFFFFF};
+    static final String[] THEME_NAMES = {"كحلي وذهبي", "زمردي وذهبي", "أسود وذهبي", "عاجي وذهبي", "أبيض وأزرق", "شفاف", "بدون خلفية"};
+    static final int[] SWATCH_BG = {0xFF0F2350, 0xFF0B5A41, 0xFF0A0A0A, 0xFFF7EEDB, 0xFFFFFFFF, 0x66000000, 0x00000000};
+    static final int[] SWATCH_ACCENT = {GOLD, GOLD, GOLD, 0xFFC9A04E, 0xFF1A3FD0, 0xFFFFFFFF, 0xFFFFFFFF};
     static final int[] BG = {R.drawable.widget_bg, R.drawable.widget_bg_emerald, R.drawable.widget_bg_black,
-            R.drawable.widget_bg_ivory, R.drawable.widget_bg_white, R.drawable.widget_bg_glass};
+            R.drawable.widget_bg_ivory, R.drawable.widget_bg_white, R.drawable.widget_bg_glass, R.drawable.widget_bg_glass};
     //                    prayer name  main text   countdown   muted
     static final int[][] COLORS = {
             {GOLD, CREAM, 0xFFFF8A7A, 0xFFB9AD8C},
@@ -48,6 +48,7 @@ public abstract class PrayerWidget extends AppWidgetProvider {
             {0xFF7A5A1E, 0xFF3B2F1A, 0xFFB23A2E, 0xFF8C7A55},
             {0xFF1A3FD0, 0xFF1A3FD0, 0xFFC00000, 0xFF555555},
             {0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFD27A, 0xFFDDDDDD},
+            {0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFD27A, 0xFFF0F0F0},
     };
     /** Background per theme at 0%, 10% … 100% opacity (prepared drawables: no alpha call needed in the widget). */
     static final int[][] BG_LEVEL = {
@@ -56,10 +57,12 @@ public abstract class PrayerWidget extends AppWidgetProvider {
             {R.drawable.widget_bg_2_0, R.drawable.widget_bg_2_1, R.drawable.widget_bg_2_2, R.drawable.widget_bg_2_3, R.drawable.widget_bg_2_4, R.drawable.widget_bg_2_5, R.drawable.widget_bg_2_6, R.drawable.widget_bg_2_7, R.drawable.widget_bg_2_8, R.drawable.widget_bg_2_9, R.drawable.widget_bg_2_10},
             {R.drawable.widget_bg_3_0, R.drawable.widget_bg_3_1, R.drawable.widget_bg_3_2, R.drawable.widget_bg_3_3, R.drawable.widget_bg_3_4, R.drawable.widget_bg_3_5, R.drawable.widget_bg_3_6, R.drawable.widget_bg_3_7, R.drawable.widget_bg_3_8, R.drawable.widget_bg_3_9, R.drawable.widget_bg_3_10},
             {R.drawable.widget_bg_4_0, R.drawable.widget_bg_4_1, R.drawable.widget_bg_4_2, R.drawable.widget_bg_4_3, R.drawable.widget_bg_4_4, R.drawable.widget_bg_4_5, R.drawable.widget_bg_4_6, R.drawable.widget_bg_4_7, R.drawable.widget_bg_4_8, R.drawable.widget_bg_4_9, R.drawable.widget_bg_4_10},
-            {R.drawable.widget_bg_5_0, R.drawable.widget_bg_5_1, R.drawable.widget_bg_5_2, R.drawable.widget_bg_5_3, R.drawable.widget_bg_5_4, R.drawable.widget_bg_5_5, R.drawable.widget_bg_5_6, R.drawable.widget_bg_5_7, R.drawable.widget_bg_5_8, R.drawable.widget_bg_5_9, R.drawable.widget_bg_5_10}};
+            {R.drawable.widget_bg_5_0, R.drawable.widget_bg_5_1, R.drawable.widget_bg_5_2, R.drawable.widget_bg_5_3, R.drawable.widget_bg_5_4, R.drawable.widget_bg_5_5, R.drawable.widget_bg_5_6, R.drawable.widget_bg_5_7, R.drawable.widget_bg_5_8, R.drawable.widget_bg_5_9, R.drawable.widget_bg_5_10},
+            {R.drawable.widget_bg_6_0, R.drawable.widget_bg_6_1, R.drawable.widget_bg_6_2, R.drawable.widget_bg_6_3, R.drawable.widget_bg_6_4, R.drawable.widget_bg_6_5, R.drawable.widget_bg_6_6, R.drawable.widget_bg_6_7, R.drawable.widget_bg_6_8, R.drawable.widget_bg_6_9, R.drawable.widget_bg_6_10}};
     static final int[] DIVIDER = {R.drawable.widget_divider_0, R.drawable.widget_divider_1, R.drawable.widget_divider_2,
-            R.drawable.widget_divider_3, R.drawable.widget_divider_4, R.drawable.widget_divider_5};
-    static final boolean[] LIGHT = {false, false, false, true, true, false};
+            R.drawable.widget_divider_3, R.drawable.widget_divider_4, R.drawable.widget_divider_5,
+            R.drawable.widget_divider_6};
+    static final boolean[] LIGHT = {false, false, false, true, true, false, false};
 
     /** A colour per prayer: Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha (light tints for dark themes, deeper for light ones). */
     static final int[] PRAYER_TINT = {0xFF8FB8FF, 0xFFFFC27A, 0xFFF3D27A, 0xFFF0A860, 0xFFFF9A8A, 0xFFC4B0FF};
@@ -157,7 +160,7 @@ public abstract class PrayerWidget extends AppWidgetProvider {
         Next n = compute(c);
         render(c, m, Small.class, smallLayout(c), n);
         render(c, m, Large.class, R.layout.widget_prayer_large, n);
-        try { ClockWidget.updateAll(c); } catch (Exception ignored) { }
+        try { CalendarWidget.updateAll(c); } catch (Exception ignored) { }
         if (hasAnyWidget(c)) {
             // wake at the next prayer or at midnight (to roll the date), whichever comes first
             Calendar mid = Calendar.getInstance();
@@ -242,7 +245,8 @@ public abstract class PrayerWidget extends AppWidgetProvider {
     static boolean hasAnyWidget(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         return m.getAppWidgetIds(new ComponentName(c, Small.class)).length > 0
-                || m.getAppWidgetIds(new ComponentName(c, Large.class)).length > 0;
+                || m.getAppWidgetIds(new ComponentName(c, Large.class)).length > 0
+                || CalendarWidget.hasAny(c);
     }
 
     static PendingIntent tickIntent(Context c) {

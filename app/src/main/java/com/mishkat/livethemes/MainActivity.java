@@ -89,7 +89,7 @@ public class MainActivity extends Activity {
     static final int LINE = 0x33D9B15C;
     static final int CARD = ClockRenderer.NAVY;
 
-    private static final int REQ_STORAGE = 7;
+    private static final int REQ_STORAGE = 7, REQ_CALENDAR = 19;
 
     private final ExecutorService pool = Executors.newFixedThreadPool(2);
     private final LruCache<String, Bitmap> cache = new LruCache<String, Bitmap>(24 * 1024 * 1024) {
@@ -176,6 +176,8 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         showTab(TAB_DESIGN);
+        int startTab = getIntent() != null ? getIntent().getIntExtra("tab", -1) : -1;
+        if (startTab > 0 && startTab <= TAB_ABOUT) showTab(startTab);
         Updater.autoCheck(this);
     }
 
@@ -988,7 +990,7 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ widgets
 
     private LinearLayout widgetPreviews;
-    private FrameLayout clockPreview;
+    private LinearLayout calPreviews;
 
     private View widgetsTab() {
         ScrollView sv = new ScrollView(this);
@@ -1085,51 +1087,40 @@ public class MainActivity extends Activity {
             }
         });
 
-        // analog clock widget
-        sectionTitle(col, "4", "ويدجت الساعة بعقارب");
-        LinearLayout ck = card(col, null);
-        ((LinearLayout.LayoutParams) ck.getLayoutParams()).topMargin = px(8);
-        ck.addView(muted("نفس ساعة شاشة القفل: الشكل والألوان والعلامات والعقارب تتبع ما تختاره في «شاشة القفل ← الساعة»."));
-        clockPreview = new FrameLayout(this);
-        LinearLayout.LayoutParams cpl = new LinearLayout.LayoutParams(px(170), px(170));
-        cpl.gravity = Gravity.CENTER_HORIZONTAL;
-        cpl.topMargin = px(8);
-        ck.addView(clockPreview, cpl);
-        LinearLayout fRow = new LinearLayout(this);
-        fRow.setOrientation(LinearLayout.HORIZONTAL);
-        fRow.setGravity(Gravity.CENTER_VERTICAL);
-        fRow.addView(label("عتامة خلفية الساعة", 15, ClockRenderer.CREAM), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        int fNow = prefs.getInt(ClockWidget.KEY_FACE_OPACITY, 100);
-        TextView fVal = label(fNow + "%", 14, ClockRenderer.GOLD);
-        fVal.setPadding(px(10), px(2), px(10), px(2));
-        fVal.setBackground(round(0x26D9B15C, 10, 0));
-        fRow.addView(fVal);
-        ck.addView(fRow, matchWrap(10));
-        SeekBar fBar = new SeekBar(this);
-        fBar.setMax(100);
-        fBar.setProgress(fNow);
-        fBar.setProgressTintList(ColorStateList.valueOf(ClockRenderer.GOLD));
-        fBar.setThumbTintList(ColorStateList.valueOf(ClockRenderer.GOLD));
-        ck.addView(fBar, matchWrap(6));
-        fBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar x, int v, boolean user) { fVal.setText(v + "%"); }
-            public void onStartTrackingTouch(SeekBar x) { }
-            public void onStopTrackingTouch(SeekBar x) {
-                prefs.edit().putInt(ClockWidget.KEY_FACE_OPACITY, x.getProgress()).apply();
-                refreshWidgets();
-            }
-        });
-        ck.addView(outlineButton("◷  تخصيص شكل الساعة", v -> { showTab(TAB_DESIGN); clockSheet(); }), matchWrap(8));
-        if (Build.VERSION.SDK_INT < 31)
-            ck.addView(muted("على هاتفك (أقدم من أندرويد 12) تظهر الساعة بتصميم مشكاة الافتراضي."));
+        // calendar widget
+        sectionTitle(col, "4", "ويدجت التقويم");
+        LinearLayout cal = card(col, null);
+        ((LinearLayout.LayoutParams) cal.getLayoutParams()).topMargin = px(8);
+        cal.addView(muted("مواعيد اليوم (يمينًا) وغدًا (يسارًا) من تقويم جوجل المتزامن على هاتفك، بنفس الألوان والشفافية المختارة أعلاه."));
+        if (!CalendarWidget.permitted(this)) {
+            cal.addView(primaryButton("📅  السماح بقراءة التقويم", v ->
+                    requestPermissions(new String[]{Manifest.permission.READ_CALENDAR}, REQ_CALENDAR)), matchWrap(10));
+        }
+        calPreviews = new LinearLayout(this);
+        calPreviews.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout calStage = new FrameLayout(this);
+        calStage.setBackground(round(0xFF0B1A40, 16, 0));
+        calStage.setClipToOutline(true);
+        ImageView calBack = new ImageView(this);
+        calBack.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        String calBg = ClockRenderer.Style.from(prefs).bgFile();
+        if (calBg != null) loadThumb("thumbs/" + calBg, calBack);
+        calStage.addView(calBack, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        calPreviews.setPadding(px(10), px(12), px(10), px(12));
+        calStage.addView(calPreviews, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        cal.addView(calStage, matchWrap(10));
+        LinearLayout calAdd = new LinearLayout(this);
+        calAdd.setOrientation(LinearLayout.HORIZONTAL);
+        calAdd.addView(outlineButton("إضافة 4×1", v -> pinWidget(CalendarWidget.Small.class)), weighted(0, 5));
+        calAdd.addView(outlineButton("إضافة 4×2", v -> pinWidget(CalendarWidget.Large.class)), weighted(5, 0));
+        cal.addView(calAdd, matchWrap(10));
 
         // add to home screen
-        sectionTitle(col, "5", "الإضافة إلى الشاشة الرئيسية");
+        sectionTitle(col, "5", "إضافة ويدجت الصلاة");
         LinearLayout add = new LinearLayout(this);
         add.setOrientation(LinearLayout.HORIZONTAL);
         add.addView(primaryButton("الصغيرة", v -> pinWidget(PrayerWidget.Small.class)), weighted(0, 5));
-        add.addView(primaryButton("الكبيرة", v -> pinWidget(PrayerWidget.Large.class)), weighted(5, 5));
-        add.addView(primaryButton("الساعة", v -> pinWidget(ClockWidget.class)), weighted(5, 0));
+        add.addView(primaryButton("الكبيرة", v -> pinWidget(PrayerWidget.Large.class)), weighted(5, 0));
         col.addView(add, matchWrap(10));
         LinearLayout how = card(col, "أو يدويًا");
         how.addView(muted("اضغط مطوّلًا على مساحة فارغة في الشاشة الرئيسية ← الأدوات (Widgets) ← ابحث عن «مشكاة» واسحب الحجم الذي تريده. "
@@ -1164,13 +1155,18 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             widgetPreviews.addView(errorBox(e));
         }
-        if (clockPreview != null) {
-            clockPreview.removeAllViews();
+        if (calPreviews != null) {
+            calPreviews.removeAllViews();
             try {
-                clockPreview.addView(ClockWidget.build(this).apply(this, clockPreview),
-                        new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                java.util.List<CalendarWidget.Ev>[] days = CalendarWidget.load(this);
+                View s1 = CalendarWidget.build(this, R.layout.widget_calendar_small, days).apply(this, calPreviews);
+                calPreviews.addView(s1, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(80)));
+                View s2 = CalendarWidget.build(this, R.layout.widget_calendar_large, days).apply(this, calPreviews);
+                LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(150));
+                l2.topMargin = px(12);
+                calPreviews.addView(s2, l2);
             } catch (Exception e) {
-                clockPreview.addView(errorBox(e));
+                calPreviews.addView(errorBox(e));
             }
         }
         try { PrayerWidget.updateAll(this); } catch (Exception ignored) { }
@@ -1311,6 +1307,11 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         super.onRequestPermissionsResult(req, perms, res);
+        if (req == REQ_CALENDAR) {
+            if (CalendarWidget.permitted(this)) { toast("تم ✓ يظهر تقويمك الآن في الويدجت"); showTab(TAB_WIDGETS); }
+            else toast("بدون هذا الإذن لا يمكن عرض مواعيد التقويم");
+            return;
+        }
         if (req == 18) {
             if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                     || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) locate();

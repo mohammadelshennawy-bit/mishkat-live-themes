@@ -53,7 +53,7 @@
                 android:textDirection="ltr" android:includeFontPadding="false" android:textSize="38sp" android:textStyle="bold" />
             <TextView android:id="@+id/date" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:maxLines="1" android:text="Sat, Dec 12" android:textColor="#B9AD8C"
-                android:textDirection="ltr" android:layout_marginTop="6dp" android:textSize="17sp" />
+                android:textDirection="ltr" android:layout_marginTop="6dp" android:textSize="17sp" android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 
