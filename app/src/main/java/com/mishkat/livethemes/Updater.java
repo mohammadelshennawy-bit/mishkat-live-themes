@@ -101,7 +101,7 @@ public final class Updater {
         if (a.isFinishing()) return;
         String msg = "يتوفر إصدار جديد من التطبيق: " + tag.replace("v", "")
                 + (notes.trim().isEmpty() ? "" : "\n\n" + notes.trim())
-                + "\n\nسيُثبَّت فوق الإصدار الحالي دون أن تفقد إعداداتك.";
+                + "\n\nيُثبَّت فوق الإصدار الحالي دون أن تفقد إعداداتك.";
         new AlertDialog.Builder(a)
                 .setTitle("تحديث متاح")
                 .setMessage(msg)
@@ -110,59 +110,17 @@ public final class Updater {
                 .show();
     }
 
+    /* Play Protect flags debug-signed apps that install APKs themselves,
+       so the update is handed to the browser, which downloads it and lets
+       Android's own installer install it over the current version. */
     static void download(Activity a, String url, String tag) {
-        if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
-            toast(a, "اسمح للتطبيق بتثبيت التحديثات، ثم ارجع واضغط «التحقق من التحديثات» في صفحة «حول»");
-            try {
-                a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:" + a.getPackageName())));
-            } catch (Exception ignored) { }
-            return;
-        }
         try {
-            DownloadManager dm = (DownloadManager) a.getSystemService(Context.DOWNLOAD_SERVICE);
-            String name = "mishkat-live-themes-" + tag + ".apk";
-            DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url))
-                    .setTitle("مشكاة – ثيمات الهاتف " + tag)
-                    .setDescription("تنزيل التحديث")
-                    .setMimeType("application/vnd.android.package-archive")
-                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    .setDestinationInExternalFilesDir(a, Environment.DIRECTORY_DOWNLOADS, name);
-            pendingId = dm.enqueue(r);
-            Context app = a.getApplicationContext();
-            BroadcastReceiver done = new BroadcastReceiver() {
-                @Override public void onReceive(Context c, Intent i) {
-                    long id = i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
-                    if (id != pendingId) return;
-                    try { app.unregisterReceiver(this); } catch (Exception ignored) { }
-                    install(a, dm, id);
-                }
-            };
-            IntentFilter f = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
-            if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(done, f, Context.RECEIVER_EXPORTED);
-            else app.registerReceiver(done, f);
-            toast(a, "جارٍ تنزيل التحديث… ستظهر شاشة التثبيت عند اكتماله");
+            a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            toast(a, "يُنزَّل التحديث الآن؛ افتحه من الإشعارات واضغط «تحديث»");
         } catch (Exception e) {
-            toast(a, "تعذّر التنزيل؛ حمّل التحديث من صفحة التطبيق");
+            toast(a, "تعذّر فتح رابط التحديث");
         }
-    }
-
-    static void install(Activity a, DownloadManager dm, long id) {
-        Uri apk = dm.getUriForDownloadedFile(id);
-        if (apk == null) { toast(a, "فشل تنزيل التحديث"); return; }
-        if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
-            toast(a, "اسمح للتطبيق بتثبيت التحديثات، ثم ارجع واضغط «تحديث الآن» مرة أخرى");
-            try {
-                a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:" + a.getPackageName())));
-            } catch (Exception ignored) { }
-            a.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("last_check", 0).apply();
-            return;
-        }
-        Intent i = new Intent(Intent.ACTION_VIEW);
-        i.setDataAndType(apk, "application/vnd.android.package-archive");
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-        try { a.startActivity(i); } catch (Exception e) { toast(a, "افتح التحديث من الإشعارات لتثبيته"); }
     }
 
     static String read(InputStream in) throws Exception {
