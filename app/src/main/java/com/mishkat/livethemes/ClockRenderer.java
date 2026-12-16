@@ -245,6 +245,279 @@ public final class ClockRenderer {
         if (st.verse) verseBox(cv, w, cx, Math.max(y + w * 0.03f, h * 0.885f - verseH), tf, 0x99081433, 0x66D9B15C, GOLD);
     }
 
+    static void drawCover(Canvas cv, Bitmap b, int w, int h) {
+        float s = Math.max(w / (float) b.getWidth(), h / (float) b.getHeight());
+        int sw = Math.round(w / s), sh = Math.round(h / s);
+        int sx = (b.getWidth() - sw) / 2, sy = (b.getHeight() - sh) / 2;
+        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
+        cv.drawBitmap(b, new Rect(sx, sy, sx + sw, sy + sh), new Rect(0, 0, w, h), p);
+    }
+
+    // ------------------------------------------------------------------ dial
+
+    static float markScale(int shape) {
+        switch (shape) {
+            case 1: return 0.70f;   // star: stay inside the inner points
+            case 2: return 0.80f;   // rounded square
+            case 3: return 0.84f;   // octagon
+            default: return 0.90f;  // circle
+        }
+    }
+
+    static Path shapePath(int shape, float cx, float cy, float R) {
+        Path p = new Path();
+        switch (shape) {
+            case 1:
+                return star(cx, cy, R, R * 0.786f);
+            case 2: {
+                float a = R * 0.88f;
+                p.addRoundRect(new RectF(cx - a, cy - a, cx + a, cy + a), R * 0.30f, R * 0.30f, Path.Direction.CW);
+                return p;
+            }
+            case 3: {
+                for (int i = 0; i < 8; i++) {
+                    double ang = Math.toRadians(-90 + 22.5 + 45 * i);
+                    float x = cx + (float) (R * Math.cos(ang)), yy = cy + (float) (R * Math.sin(ang));
+                    if (i == 0) p.moveTo(x, yy); else p.lineTo(x, yy);
+                }
+                p.close();
+                return p;
+            }
+            default:
+                p.addCircle(cx, cy, R, Path.Direction.CW);
+                return p;
+        }
+    }
+
+    static void drawFace(Canvas cv, int w, float cx, float cy, float R, int shape, Palette pal) {
+        Path face = shapePath(shape, cx, cy, R);
+        Paint shadow = new Paint(Paint.ANTI_ALIAS_FLAG);
+        shadow.setColor(0x00000000);
+        shadow.setShadowLayer(w * 0.03f, 0, w * 0.01f, 0x99000000);
+        shadow.setColor(pal.faceBottom);
+        cv.drawPath(face, shadow);
+
+        Paint f = new Paint(Paint.ANTI_ALIAS_FLAG);
+        f.setShader(new RadialGradient(cx, cy - R * 0.3f, R * 1.25f, pal.faceTop, pal.faceBottom, Shader.TileMode.CLAMP));
+        cv.drawPath(face, f);
+
+        Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+        rim.setStyle(Paint.Style.STROKE);
+        rim.setStrokeJoin(Paint.Join.ROUND);
+        rim.setColor(pal.rim);
+        rim.setStrokeWidth(w * 0.011f);
+        cv.drawPath(face, rim);
+        if (shape == 0) {
+            rim.setStrokeWidth(w * 0.0025f);
+            rim.setAlpha(160);
+            cv.drawCircle(cx, cy, R * 0.955f, rim);
+        }
+    }
+
+    static void minuteTicks(Canvas cv, int w, float cx, float cy, float r, int color) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(color);
+        p.setAlpha(150);
+        p.setStrokeWidth(w * 0.0032f);
+        float len = w * 0.016f;
+        for (int i = 0; i < 60; i++) {
+            if (i % 5 == 0) continue;
+            double a = Math.toRadians(i * 6);
+            float s = (float) Math.sin(a), co = (float) Math.cos(a);
+            cv.drawLine(cx + (r - len) * s, cy - (r - len) * co, cx + r * s, cy - r * co, p);
+        }
+    }
+
+    static void drawMarks(Canvas cv, int w, float cx, float cy, float r, int style, Palette pal,
+                          Typeface tf, boolean skip3, boolean skip6) {
+        Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
+        bar.setColor(pal.mark);
+        bar.setStrokeCap(Paint.Cap.ROUND);
+        Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
+        dot.setColor(pal.mark);
+        float inset = w * 0.022f;
+        for (int i = 0; i < 12; i++) {
+            int hour = i == 0 ? 12 : i;
+            if ((hour == 3 && skip3) || (hour == 6 && skip6)) continue;
+            boolean main = hour % 3 == 0;
+            double a = Math.toRadians(i * 30);
+            float s = (float) Math.sin(a), co = (float) Math.cos(a);
+            switch (style) {
+                case 0:
+                    numeral(cv, Integer.toString(hour), cx, cy, r - w * 0.065f, s, co, w * 0.060f, pal.num, tf);
+                    break;
+                case 1:
+                    if (main) numeral(cv, Integer.toString(hour), cx, cy, r - w * 0.068f, s, co, w * 0.072f, pal.num, tf);
+                    else baton(cv, bar, cx, cy, r - inset, r - inset - w * 0.045f, s, co, w * 0.011f);
+                    break;
+                case 2: {
+                    float len = main ? w * 0.075f : w * 0.050f;
+                    float wd = main ? w * 0.016f : w * 0.011f;
+                    if (hour == 12) {
+                        float off = w * 0.014f;
+                        baton(cv, bar, cx - off, cy, r - inset, r - inset - len, s, co, wd);
+                        baton(cv, bar, cx + off, cy, r - inset, r - inset - len, s, co, wd);
+                    } else {
+                        baton(cv, bar, cx, cy, r - inset, r - inset - len, s, co, wd);
+                    }
+                    break;
+                }
+                case 3: {
+                    float rr = r - inset - w * 0.012f;
+                    cv.drawCircle(cx + rr * s, cy - rr * co, main ? w * 0.016f : w * 0.008f, dot);
+                    break;
+                }
+                case 4:
+                    numeral(cv, ROMAN[i], cx, cy, r - w * 0.07f, s, co, main ? w * 0.052f : w * 0.040f, pal.num, tf);
+                    break;
+                default:
+                    break;
+            }
+        }
+    }
+
+    static void baton(Canvas cv, Paint p, float cx, float cy, float r1, float r2, float s, float co, float width) {
+        p.setStrokeWidth(width);
+        cv.drawLine(cx + r1 * s, cy - r1 * co, cx + r2 * s, cy - r2 * co, p);
+    }
+
+    static void numeral(Canvas cv, String t, float cx, float cy, float r, float s, float co, float size, int color, Typeface tf) {
+        Paint p = plain(tf, size, color);
+        Rect b = new Rect();
+        p.getTextBounds(t, 0, t.length(), b);
+        float x = cx + r * s, y = cy - r * co;
+        cv.drawText(t, x, y - (b.top + b.bottom) / 2f, p);
+    }
+
+    static void drawDateWindow(Canvas cv, int w, float x, float y, Calendar now, Palette pal) {
+        String t = DAYS_EN[now.get(Calendar.DAY_OF_WEEK) - 1] + " " + now.get(Calendar.DAY_OF_MONTH);
+        Paint p = plain(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD), w * 0.034f, pal.num);
+        Rect b = new Rect();
+        p.getTextBounds(t, 0, t.length(), b);
+        float tw = p.measureText(t), padX = w * 0.016f, padY = w * 0.012f;
+        RectF r = new RectF(x - tw / 2 - padX, y - b.height() / 2f - padY, x + tw / 2 + padX, y + b.height() / 2f + padY);
+        Paint f = new Paint(Paint.ANTI_ALIAS_FLAG);
+        f.setColor(pal.faceBottom);
+        cv.drawRoundRect(r, w * 0.01f, w * 0.01f, f);
+        Paint s = new Paint(Paint.ANTI_ALIAS_FLAG);
+        s.setStyle(Paint.Style.STROKE);
+        s.setStrokeWidth(w * 0.004f);
+        s.setColor(pal.rim);
+        cv.drawRoundRect(r, w * 0.01f, w * 0.01f, s);
+        cv.drawText(t, x, y - (b.top + b.bottom) / 2f, p);
+    }
+
+    // ------------------------------------------------------------------ hands
+
+    static void drawHands(Canvas cv, int w, float cx, float cy, float L, Calendar now, Style st, Palette pal) {
+        int hr = now.get(Calendar.HOUR), mn = now.get(Calendar.MINUTE), sc = now.get(Calendar.SECOND);
+        float ha = (hr + mn / 60f) * 30f, ma = (mn + sc / 60f) * 6f, sa = sc * 6f;
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(pal.hand);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setShadowLayer(w * 0.008f, 0, w * 0.004f, 0x88000000);
+        float hw, mw;
+        switch (st.hands) {
+            case 0:
+                dauphine(cv, cx, cy, ha, L * 0.58f, w * 0.026f, p);
+                dauphine(cv, cx, cy, ma, L * 0.88f, w * 0.022f, p);
+                break;
+            default:
+                hw = st.hands == 1 ? w * 0.022f : w * 0.011f;
+                mw = st.hands == 1 ? w * 0.014f : w * 0.008f;
+                line(cv, cx, cy, ha, L * 0.55f, w * 0.03f, hw, p);
+                line(cv, cx, cy, ma, L * 0.85f, w * 0.03f, mw, p);
+                break;
+        }
+        if (st.seconds) {
+            Paint s = new Paint(Paint.ANTI_ALIAS_FLAG);
+            s.setColor(pal.sec);
+            s.setStrokeCap(Paint.Cap.ROUND);
+            s.setShadowLayer(w * 0.006f, 0, w * 0.003f, 0x77000000);
+            line(cv, cx, cy, sa, L * 0.95f, L * 0.22f, w * 0.005f, s);
+            cv.save();
+            cv.rotate(sa, cx, cy);
+            s.setStyle(Paint.Style.STROKE);
+            s.setStrokeWidth(w * 0.004f);
+            cv.drawCircle(cx, cy + L * 0.16f, w * 0.012f, s);
+            cv.restore();
+        }
+        Paint d = new Paint(Paint.ANTI_ALIAS_FLAG);
+        d.setColor(st.seconds ? pal.sec : pal.hand);
+        cv.drawCircle(cx, cy, w * 0.020f, d);
+        d.setColor(pal.faceBottom);
+        cv.drawCircle(cx, cy, w * 0.008f, d);
+    }
+
+    static void line(Canvas cv, float cx, float cy, float angle, float len, float tail, float width, Paint p) {
+        p.setStrokeWidth(width);
+        p.setStyle(Paint.Style.STROKE);
+        cv.save();
+        cv.rotate(angle, cx, cy);
+        cv.drawLine(cx, cy + tail, cx, cy - len, p);
+        cv.restore();
+    }
+
+    static void dauphine(Canvas cv, float cx, float cy, float angle, float len, float half, Paint p) {
+        cv.save();
+        cv.rotate(angle, cx, cy);
+        Path left = new Path();
+        left.moveTo(cx, cy - len);
+        left.lineTo(cx - half, cy - len * 0.10f);
+        left.lineTo(cx, cy + len * 0.12f);
+        left.close();
+        Path right = new Path();
+        right.moveTo(cx, cy - len);
+        right.lineTo(cx + half, cy - len * 0.10f);
+        right.lineTo(cx, cy + len * 0.12f);
+        right.close();
+        p.setStyle(Paint.Style.FILL);
+        cv.drawPath(left, p);
+        Paint dark = new Paint(p);
+        dark.clearShadowLayer();
+        dark.setColor(darken(p.getColor()));
+        cv.drawPath(right, dark);
+        cv.restore();
+    }
+
+    static int darken(int c) {
+        return Color.argb(Color.alpha(c), (int) (Color.red(c) * 0.72f), (int) (Color.green(c) * 0.72f), (int) (Color.blue(c) * 0.72f));
+    }
+
+    // ------------------------------------------------------------------ battery styles
+
+    static void drawRing(Canvas cv, int w, float cx, float cy, float r, int level, int color) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(w * 0.014f);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setColor(color);
+        p.setAlpha(55);
+        cv.drawCircle(cx, cy, r, p);
+        p.setAlpha(255);
+        p.setShadowLayer(w * 0.012f, 0, 0, 0xAAD9B15C);
+        cv.drawArc(new RectF(cx - r, cy - r, cx + r, cy + r), -90, 360f * Math.max(1, level) / 100f, false, p);
+    }
+
+    static void drawSubdial(Canvas cv, int w, float x, float y, float r, int level, boolean charging, Palette pal, Typeface tf) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(w * 0.008f);
+        p.setColor(pal.mark);
+        p.setAlpha(60);
+        cv.drawCircle(x, y, r, p);
+        p.setAlpha(255);
+        cv.drawArc(new RectF(x - r, y - r, x + r, y + r), -90, 360f * Math.max(1, level) / 100f, false, p);
+        String t = level + "%";
+        Paint tp = plain(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD), r * 0.62f, pal.num);
+        Rect b = new Rect();
+        tp.getTextBounds(t, 0, t.length(), b);
+        cv.drawText(t, x, y - (b.top + b.bottom) / 2f, tp);
+        if (charging) drawBolt(cv, x, y + r * 0.62f, r * 0.30f, pal.mark);
+    }
+
+    /** "63%" with a bolt while charging, on a dark pill; returns the bottom y. */
     // ------------------------------------------------------------------ verse
 
     static Paint versePaint(int w, Typeface tf, int color) {
